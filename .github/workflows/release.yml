@@ -61,3 +61,5 @@ jobs:
         with:
           name: test-build
           path: .release/*.zip
+          include-hidden-files: true # .release starts with a dot
+          if-no-files-found: error
