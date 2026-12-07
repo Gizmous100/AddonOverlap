@@ -94,6 +94,16 @@ Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and pas
 
 A new kind of duplicate usually means a new entry in `Categories.lua`.
 
+## Releasing
+
+Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/packager) in `.github/workflows/release.yml`:
+
+1. Set `## Version:` in `!AddonOverlap.toc` and add a `## <version>` section at the top of `CHANGELOG.md`.
+2. Commit, then push a tag that matches the version: `git tag -a v1.2.0 -m "1.2.0" && git push origin main v1.2.0`. A tag containing `beta` or `alpha` (for example `v1.2.0-beta`) makes a beta or alpha file.
+3. The workflow checks the version, builds the zip and publishes it as a GitHub release. It also uploads it to CurseForge as a WoW Forever file, when the `.toc` has `## X-Curse-Project-ID` and the repository has a `CF_API_TOKEN` secret.
+
+*Actions → Release → Run workflow* only builds the zip, as a downloadable artifact, without publishing anything.
+
 ## License
 
 [MIT](LICENSE).
