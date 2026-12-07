@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: |cff33ccffAddon Overlap|r
+## Notes: Finds addons doing the same job: auto sell, auto repair, auto accept quests and invites, bag windows, quest trackers and more. /overlap
+## Version: 1.1.0
+## Category: Development Tools
+## X-License: MIT
+## SavedVariables: AddonOverlapDB
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
+## AddonCompartmentFunc: AddonOverlap_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: AddonOverlap_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: AddonOverlap_OnCompartmentLeave
+
+Categories.lua
+Core.lua
+UI.lua
+Minimap.lua
+Plates.lua

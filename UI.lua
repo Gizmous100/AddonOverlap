@@ -1,0 +1,1036 @@
+-- Addon Overlap: the window.
+local ADDON_NAME, ns = ...
+
+local UI = {}
+ns.UI = UI
+
+local W, H = 860, 670
+local WHITE = "Interface\\Buttons\\WHITE8x8"
+local frame, content, scroll, infoFS, reloadBtn, helpBtn
+local chips = {}
+local fsPool, texPool, btnPool = {}, {}, {}
+local nFs, nTex, nBtn = 0, 0, 0
+local copyFrame, copyBox
+
+------------------------------------------------------------------------------------------------ colors
+-- One place for every color: the same meaning always has the same color, and always comes with a word too.
+local ACCENT = { 0.2, 0.8, 1 }
+local GRAY = { 0.55, 0.55, 0.55 }
+local STATUS = {
+    conflict = { label = "CONFLICT", hex = "ff5c5c", rgb = { 1, 0.36, 0.36 } },
+    maybe = { label = "POSSIBLE", hex = "ffa31f", rgb = { 1, 0.64, 0.12 } },
+    similar = { label = "SIMILAR", hex = "ffd24d", rgb = { 1, 0.82, 0.3 } },
+    single = { label = "OK", hex = "5ad75a", rgb = { 0.35, 0.84, 0.35 } },
+    none = { label = "WEAK HINT", hex = "8c8c8c", rgb = GRAY },
+}
+local ICON = {
+    conflict = "|TInterface\\COMMON\\Indicator-Red:14:14|t",
+    maybe = "|TInterface\\COMMON\\Indicator-Yellow:14:14|t",
+    similar = "|TInterface\\COMMON\\Indicator-Yellow:14:14|t",
+    single = "|TInterface\\COMMON\\Indicator-Green:14:14|t",
+    none = "|TInterface\\COMMON\\Indicator-Gray:14:14|t",
+}
+
+-- code (setting paths, functions, events) sits in its own dark field with a thin edge
+local CODE_BG = { 0.02, 0.025, 0.035 }
+local CODE_EDGE = { 1, 1, 1 }
+local CODE_PAD, CODE_H = 5, 18
+
+------------------------------------------------------------------------------------------------ fonts
+-- The chat font: it has the widest set of characters (accents in addon names, —, …, ×).
+-- Code uses JetBrains Mono (media/, SIL Open Font License: media/JetBrainsMono-OFL.txt).
+-- One size scale for the whole window: 12 code, 13 details, 14 names, 15 category, 16 section, 20 title.
+local MONO = "Interface\\AddOns\\" .. ADDON_NAME .. "\\media\\JetBrainsMono-Regular.ttf"
+local fonts = {}
+local function FontFile()
+    local file = ChatFontNormal and ChatFontNormal:GetFont()
+    return file or "Fonts\\ARIALN.TTF"
+end
+
+local function Font(name, size, r, g, b, file)
+    local fo = fonts[name]
+    if fo then return fo end
+    fo = CreateFont("AddonOverlapFont" .. name)
+    if fo:SetFont(file or FontFile(), size, "") == false and file then
+        fo:SetFont(FontFile(), size, "") -- the file is missing: the chat font still shows the text
+    end
+    fo:SetTextColor(r or 1, g or 1, b or 1)
+    fo:SetShadowColor(0, 0, 0, 1)
+    fo:SetShadowOffset(1, -1)
+    fonts[name] = fo
+    return fo
+end
+
+local FONT = {
+    Title = function() return Font("Title", 20, ACCENT[1], ACCENT[2], ACCENT[3]) end,
+    Section = function() return Font("Section", 16, ACCENT[1], ACCENT[2], ACCENT[3]) end,
+    Head = function() return Font("Head", 15, 1, 1, 1) end,
+    Name = function() return Font("Name", 14, 1, 1, 1) end,
+    Body = function() return Font("Body", 14, 0.92, 0.92, 0.92) end,
+    Detail = function() return Font("Detail", 13, 0.85, 0.85, 0.85) end,
+    Small = function() return Font("Small", 13, 0.72, 0.72, 0.72) end,
+    Chip = function() return Font("Chip", 22, 1, 1, 1) end,
+    Code = function() return Font("Code", 12, 0.86, 0.9, 0.97, MONO) end,
+    CodeDim = function() return Font("CodeDim", 12, 0.6, 0.62, 0.66, MONO) end,
+}
+
+local BTN_FONT = {
+    primary = function() return Font("Act", 13, 1, 0.82, 0) end,
+    danger = function() return Font("ActDanger", 13, 1, 0.45, 0.45) end,
+    good = function() return Font("ActGood", 13, 0.45, 1, 0.45) end,
+}
+
+------------------------------------------------------------------------------------------------ text
+-- Shown only after "Help": the list itself stays short.
+local LEGEND = table.concat({
+    "|cffffffffStatus|r",
+    "    |cffff5c5cCONFLICT|r — at least two different addons really do this: turn the feature off in one of them.",
+    "    |cffffa31fPOSSIBLE|r / |cffffd24dSIMILAR|r — several addons have this feature or module: check their settings.",
+    "",
+    "|cffffffffThe lines under an addon|r",
+    "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
+    "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
+    "    |cff7fb8ffdescription|r — what the addon says about itself.",
+    "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
+    "    |cff8c8c8clistens to|r — weak hint (only with \"Weak hints\").",
+    "",
+    "|cffffffffButtons|r",
+    "    |cffffd200Turn off|r — switch only this feature off in that addon's settings (you see what changes first).",
+    "    |cffffd200Options|r — this addon decides it for the others too: open its window.",
+    "    |cffffd200Choose…|r — another addon decides it for this one: open that one.",
+    "    |cffff7373Disable|r — turn the whole addon off (after /reload).   Everything can be undone here.",
+    "",
+    "|cffa6a6a6Modules of one package (e.g. ControllerForever and ControllerForever_Bags) count as one addon.|r",
+}, "\n")
+
+local SECTIONS = {
+    { key = "auto", title = "AUTOMATIC ACTIONS",
+      sub = "Things addons do on their own: selling, repairing, accepting quests and invites…",
+      empty = "No automatic action has been done by two addons yet. This part fills up while you play: visit a "
+          .. "vendor, take and turn in a quest, open your mail, accept an invite. Addon Overlap records which addon "
+          .. "did it on its own." },
+    { key = "feature", title = "SIMILAR MODULES AND WINDOWS",
+      sub = "Features more than one addon has: bags, quest trackers, nameplate marks…",
+      empty = "No similar modules." },
+}
+
+local CHIPS = {
+    { key = "conflict", status = "conflict", label = "Conflicts",
+      tip = "At least two different addons really do the same thing. Turn the feature off in one of them." },
+    { key = "maybe", status = "maybe", label = "Possible",
+      tip = "Several addons can do this on their own. Check their settings." },
+    { key = "similar", status = "similar", label = "Similar",
+      tip = "Several addons have the same kind of module or window (bags, quest tracker…). Keep the one you like." },
+}
+
+local Date = ns.When
+
+------------------------------------------------------------------------------------------------ actions on a line
+local confirmFrame
+
+-- A question over the window, then up to three buttons { label, width, onClick }; the last one sits on the right.
+-- `text` is a string, or a list of blocks: a string (a paragraph), { code = "..." } (a code field) or
+-- { note = "..." } (a small line pushed in, under the code above it).
+local CONFIRM_W = 480
+function UI.Confirm(text, buttons, border)
+    local f = confirmFrame
+    if not f then
+        f = CreateFrame("Frame", "AddonOverlapConfirm", UIParent, "BackdropTemplate")
+        f:SetSize(CONFIRM_W, 200)
+        f:SetPoint("CENTER", 0, 80)
+        f:SetFrameStrata("DIALOG")
+        f:SetToplevel(true)
+        f:EnableMouse(true)
+        f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+        f:SetBackdropColor(0.04, 0.05, 0.07, 0.98)
+        tinsert(UISpecialFrames, "AddonOverlapConfirm")
+        f.fs, f.tex = {}, {}
+        f.btn = {}
+        for i = 1, 3 do
+            local b = UI.MakeButton(f, "", 120, function(self)
+                f:Hide()
+                if self.fn then self.fn() end
+                UI.Refresh()
+            end)
+            f.btn[i] = b
+        end
+        confirmFrame = f
+    end
+    f:SetBackdropBorderColor(unpack(border or { 1, 0.5, 0.2, 0.9 }))
+
+    local cw = CONFIRM_W - 36
+    local nf, nt, y, plain = 0, 0, 18, {}
+    local function put(font, x, top, w, s, nonSpace)
+        nf = nf + 1
+        local fs = f.fs[nf]
+        if not fs then
+            fs = f:CreateFontString(nil, "OVERLAY")
+            fs:SetJustifyH("LEFT")
+            fs:SetJustifyV("TOP")
+            fs:SetWordWrap(true)
+            f.fs[nf] = fs
+        end
+        fs:SetFontObject(FONT[font]())
+        fs:SetSpacing(4)
+        fs:SetNonSpaceWrap(nonSpace and true or false)
+        fs:SetWidth(w)
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", f, "TOPLEFT", x, -top)
+        fs:SetText(s)
+        fs:Show()
+        return fs:GetStringHeight()
+    end
+    local function box(x, top, w, h)
+        for i = 1, 2 do
+            nt = nt + 1
+            local t = f.tex[nt]
+            if not t then
+                t = f:CreateTexture(nil, "ARTWORK")
+                f.tex[nt] = t
+            end
+            local inset = i - 1
+            local rgb = i == 1 and CODE_EDGE or CODE_BG
+            t:SetDrawLayer("ARTWORK", i)
+            t:SetColorTexture(rgb[1], rgb[2], rgb[3], i == 1 and 0.16 or 0.95)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", f, "TOPLEFT", x + inset, -(top + inset))
+            t:SetSize(w - 2 * inset, h - 2 * inset)
+            t:Show()
+        end
+    end
+    for _, b in ipairs(type(text) == "table" and text or { text }) do
+        if type(b) == "string" then
+            y = y + put("Body", 18, y, cw, b) + 10
+            plain[#plain + 1] = b
+        elseif b.code then
+            local h = put("Code", 18 + CODE_PAD + 2, y + 5, cw - 2 * CODE_PAD - 4, b.code, true)
+            box(18, y, cw, h + 10)
+            y = y + h + 10 + 5
+            plain[#plain + 1] = "`" .. b.code .. "`"
+        elseif b.note then
+            y = y + put("Small", 30, y, cw - 12, b.note) + 10
+            plain[#plain + 1] = b.note
+        end
+    end
+    for i = nf + 1, #f.fs do f.fs[i]:Hide() end
+    for i = nt + 1, #f.tex do f.tex[i]:Hide() end
+    f.plain = table.concat(plain, "\n")
+
+    local n = #buttons
+    for i = 1, 3 do
+        local b, def = f.btn[i], buttons[i]
+        b:ClearAllPoints()
+        if def then
+            b:SetText(def[1])
+            b:SetWidth(def[2] or 120)
+            b.fn = def[3]
+            if i == n then
+                b:SetPoint("BOTTOMRIGHT", -18, 16)
+            elseif i == 1 then
+                b:SetPoint("BOTTOMLEFT", 18, 16)
+            else
+                b:SetPoint("LEFT", f.btn[i - 1], "RIGHT", 8, 0)
+            end
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+    f:SetHeight(y + 46)
+    f:Show()
+end
+
+-- "Disable": asks first, for this character or all of them
+local function ConfirmDisable(a, cat)
+    local s = ("Turn off the whole addon |cffffffff%s|r?\n\n|cffbbbbbbBecause of: %s|r\n\nIt keeps running until you "
+        .. "type |cffffffff/reload|r. You can turn it back on here or in the game's addon list."):format(a.name, cat.name)
+    local deps = ns.Dependents(a.name)
+    if #deps > 0 then
+        s = s .. ("\n\n|cffff7070These need it and stop too (%d):|r %s"):format(#deps, table.concat(deps, ", "))
+    end
+    local function pick(all)
+        if ns.SetAddonEnabled(a.name, false, all) then
+            ns.Print(("|cffffffff%s|r is off %s. It stops after |cffffffff/reload|r.")
+                :format(a.name, all and "for all characters" or "for this character"))
+        else
+            ns.Print("could not turn " .. a.name .. " off.")
+        end
+    end
+    UI.Confirm(s, {
+        { "This character", 130, function() pick(false) end },
+        { "All characters", 130, function() pick(true) end },
+        { "Cancel", 100 },
+    })
+end
+
+-- "Turn off": shows what changes and who it reaches before it writes anything
+local function ConfirmTurnOff(a, cat, list)
+    local blocks = {
+        ("Turn off |cffffffff%s|r in |cffffffff%s|r?"):format(cat.name, a.name),
+        ("This changes %s's own %s:"):format(a.name, ns.Plural(#list, "setting", "settings")),
+    }
+    local shared = false
+    for i, st in ipairs(list) do
+        if i > 6 then break end
+        local who, many = ns.ShareInfo(st.ref)
+        if many then shared = true end
+        blocks[#blocks + 1] = { code = st.path }
+        blocks[#blocks + 1] = { note = ("now |cffffffffon|r, becomes |cffff7070off|r   ·   for: %s"):format(who) }
+    end
+    blocks[#blocks + 1] = ("Only this feature: %s keeps running. Some addons notice it only after "
+        .. "|cffffffff/reload|r. You can undo it here."):format(a.name)
+    if shared then
+        blocks[#blocks + 1] = "|cffffa21fOther characters get this change too.|r"
+    end
+    UI.Confirm(blocks, {
+        { "Turn off", 120, function()
+            local n = ns.TurnOff(a.name, cat.key)
+            if n > 0 then
+                ns.session.reloadNeeded = true
+                ns.Print(("%s: turned off in |cffffffff%s|r (%d %s). If it still happens, type /reload.")
+                    :format(cat.name, a.name, n, ns.Plural(n, "setting", "settings")))
+            else
+                ns.Print("could not change " .. a.name .. "'s settings (they moved). Scan again.")
+            end
+        end },
+        { "Cancel", 100 },
+    }, { 1, 0.82, 0, 0.9 })
+end
+
+-- "Clear history": it forgets recorded data, so it asks first
+local function ConfirmClear()
+    UI.Confirm("Clear the action history?\n\n|cffbbbbbbAddon Overlap forgets which addon did what on its own (sold, "
+        .. "repaired, accepted…) and starts recording again. Addon settings and the addon list are not touched.|r", {
+        { "Clear", 100, function()
+            wipe(ns.db.seen)
+            ns.db.since = time()
+            ns.Print("action history cleared.")
+        end },
+        { "Cancel", 100 },
+    })
+end
+
+local function PathsTip(list)
+    local out = {}
+    for i, s in ipairs(list) do
+        if i > 6 then break end
+        out[#out + 1] = "  " .. (s.path or "?")
+    end
+    return table.concat(out, "\n")
+end
+
+-- the buttons for one addon on one line: { label, tooltip, onClick, style }
+-- style: nil = the feature button (gold), "danger" = the whole addon off (red), "good" = turn back on (green)
+local function Actions(e, cat)
+    local a = e.a
+    if a.name == ADDON_NAME then return nil end
+    local out = {}
+    local manager = e.manager
+    if e.change then
+        out[#out + 1] = { "Undo", ("Turn it back on in %s's settings:\n%s"):format(a.name, PathsTip(e.change.list)),
+            function()
+                local n = ns.TurnBackOn(a.name, cat.key)
+                ns.session.reloadNeeded = true
+                ns.Print(("%s: turned back on in |cffffffff%s|r (%d %s)."):format(cat.name, a.name, n,
+                    ns.Plural(n, "setting", "settings")))
+            end }
+    elseif manager then
+        -- an addon decides who does it: change it there, not behind its back.
+        -- "Options" = this row's own addon; "Choose…" = the other addon that decides for it (named on the row).
+        local own = manager == a.name or ns.Related(manager, a.name)
+        local label, tip
+        if own then
+            label = "Options"
+            tip = ("%s picks which addon does this (it changes the other addons' settings itself). Choose in its "
+                .. "options.\n\nOpens %s's options."):format(manager, manager)
+        else
+            label = "Choose…"
+            tip = ("%s decides whether %s does this, and changes %s's setting itself. Switching it off here could "
+                .. "be undone by %s, or leave no addon doing it.\n\nOpens |cffffffff%s|r's options, not %s's.")
+                :format(manager, a.name, a.name, manager, manager, a.name)
+        end
+        if ns.FindOptions(manager) then
+            out[#out + 1] = { label, tip, function()
+                if ns.OpenOptions(manager) and frame then frame:Hide() end
+            end }
+        end
+    elseif a.enabled and not a.pendingOff then
+        local list = ns.SwitchableSettings(a.name, cat.key)
+        if #list > 0 then
+            out[#out + 1] = { "Turn off", ("Turn this off in %s's own settings:\n%s\n\nYou will see what changes "
+                .. "and for which characters before anything is written."):format(a.name, PathsTip(list)),
+                function() ConfirmTurnOff(a, cat, list) end }
+        end
+    end
+    if a.pendingOff then
+        out[#out + 1] = { "Enable again", ("Undo: turn %s back on in the addon list."):format(a.name),
+            function()
+                ns.SetAddonEnabled(a.name, true, a.pendingOff == "all")
+                ns.Print(("|cffffffff%s|r is on again."):format(a.name))
+            end, "good" }
+    elseif a.enabled then
+        out[#out + 1] = { "Disable", ("Turn the whole %s addon off in the addon list. It stops after /reload; "
+            .. "you will be asked first."):format(a.name),
+            function() ConfirmDisable(a, cat) end, "danger" }
+    else
+        out[#out + 1] = { "Enable", ("Turn %s on for this character. It starts after /reload."):format(a.name),
+            function()
+                ns.SetAddonEnabled(a.name, true, false)
+                ns.Print(("|cffffffff%s|r is on for this character. It starts after |cffffffff/reload|r."):format(a.name))
+            end, "good" }
+    end
+    return out
+end
+
+-- One evidence line: { text = "..." }, or words around a piece of code: { label, code, tail, dim }.
+-- As plain text (Copy as text) the code goes between backticks, so it stays code when pasted to a chat.
+local function PartText(p)
+    if not p.code then return p.text end
+    return (p.label and (p.label .. " ") or "") .. "`" .. p.code .. "`" .. (p.tail and ("  " .. p.tail) or "")
+end
+
+-- What one addon row says: its name, and one line per piece of evidence. nil when there is nothing to show.
+local function EntryParts(e, opts, cat)
+    local parts = {}
+    local act = e.action
+    local plates = cat.watch == "plates" -- seen over units, not an action
+    if e.change then
+        parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
+    end
+    if act and (act.auto or 0) > 0 and e.stale then
+        parts[#parts + 1] = { text = (plates and "|cff8c8c8cseen %d× before that|r"
+            or "|cff8c8c8cdid it on its own %d× before that|r"):format(act.auto) }
+    elseif act and (act.auto or 0) > 0 then
+        local s = (plates and "|cff5ad75aseen on nameplates %d×|r" or "|cff5ad75adid it on its own %d×|r"):format(act.auto)
+        if e.change then s = plates and "|cffff7070still shows it|r" or "|cffff7070still does it on its own|r" end
+        if (act.manual or 0) > 0 then
+            s = s .. (" |cffa0a0a0(+%d× on your click)|r"):format(act.manual)
+        end
+        if plates or not act.api then
+            -- over nameplates the sample is what was seen ("Angerclaw Mauler: 7/8"), not code
+            parts[#parts + 1] = { text = s .. ("  |cff8c8c8c%s · %s|r"):format(act.api or "?", Date(act.last)) }
+        else
+            parts[#parts + 1] = { label = s, code = act.api, tail = "|cff8c8c8c" .. Date(act.last) .. "|r" }
+        end
+    elseif act and (act.manual or 0) > 0 and opts.weak then
+        parts[#parts + 1] = { text = ("|cffa0a0a0only on your click / key: %d×|r"):format(act.manual) }
+    end
+    if e.settings then
+        for i, s in ipairs(e.settings) do
+            if i > 3 then break end
+            if s.on then
+                parts[#parts + 1] = { label = "|cffffd200setting|r", code = s.path .. " = " .. s.v }
+            else
+                parts[#parts + 1] = { label = "|cff8c8c8cturned off in settings|r", code = s.path .. " = " .. s.v,
+                    dim = true }
+            end
+        end
+    end
+    if e.meta then parts[#parts + 1] = { text = "|cff7fb8ffdescription: \"" .. e.meta .. "\"|r" } end
+    if e.manager and not ns.Related(e.manager, e.a.name) then
+        parts[#parts + 1] = { text = "|cffc0a0ffchosen in " .. e.manager .. "|r" }
+    end
+    if opts.weak and e.events then
+        parts[#parts + 1] = { label = "|cff8c8c8clistens to|r", code = table.concat(e.events, ", "), dim = true }
+    end
+    local visible = e.level >= 1 or e.setOff or e.change or e.a.pendingOff or opts.weak
+    if not visible or #parts == 0 then return nil end
+
+    local name = (e.a.enabled and not e.a.pendingOff and "|cffffffff" or "|cff8c8c8c") .. e.a.name .. "|r"
+    if e.a.pendingOff then
+        name = name .. "  |cffffa21f(turned off: stops after /reload)|r"
+    elseif not e.a.enabled then
+        name = name .. "  |cff8c8c8c(disabled)|r"
+    elseif not e.a.loaded then
+        name = name .. (e.a.reason == "DEMAND_LOADED" and "  |cff8c8c8c(load on demand)|r"
+            or "  |cff8c8c8c(loads after /reload)|r")
+    end
+    return name, parts
+end
+
+-- One category: its heading, then one row per addon (rows can carry buttons). The window draws them as one card.
+local function CatBlock(r, opts)
+    local cat = r.cat
+    local label = r.status
+    if label == "maybe" and cat.kind == "feature" then label = "similar" end
+    local st = STATUS[label] or STATUS.none
+    local head = ICON[label] .. "  |cff" .. st.hex .. st.label .. "|r    |cffffffff" .. cat.name .. "|r"
+    local count = r.n >= 2 and ("%d %s"):format(r.n, ns.Plural(r.n, "addon", "addons")) or nil
+    -- when two addons were caught at it together: who (red), then when and where (gray), on two short lines
+    local clash, clashWhen
+    local seen = r.seen
+    if seen and (seen.clash or 0) > 0 then
+        clash = ((cat.watch == "plates" and "Over the same unit %d×: %s" or "At the same moment %d×: %s"))
+            :format(seen.clash, seen.clashWith or "?")
+        clashWhen = cat.watch == "plates" and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
+            or ("last: %s"):format(Date(seen.clashAt))
+    end
+    local rows = { {
+        kind = "head", status = label, head = head, count = count,
+        clash = clash and ("|cffff7070" .. clash .. "|r\n|cff9a9a9a" .. clashWhen .. "|r"),
+        text = head .. (count and ("  |cff8c8c8c(" .. count .. ")|r") or "")
+            .. (clash and ("\n         |cffff7070" .. clash .. " — " .. clashWhen .. "|r") or ""),
+    } }
+    local any = false
+    for _, g in ipairs(r.groups) do
+        local first, headRow, folded = true, nil, 0
+        for _, e in ipairs(g) do
+            -- more modules of the same package with only their description: one note on the first line
+            if not first and e.level <= 1 and not e.action and not e.settings and not e.change
+                and not e.a.pendingOff and not (opts.weak and e.events) then
+                folded = folded + 1
+            else
+                e.manager = e.a.enabled and not e.a.pendingOff and ns.ManagerOf(e.a.name, cat.key) or nil
+                local name, parts = EntryParts(e, opts, cat)
+                if name then
+                    local row = { kind = "entry", entry = true, first = first, name = name, parts = parts,
+                        actions = Actions(e, cat) }
+                    rows[#rows + 1] = row
+                    if first then headRow = row end
+                    first = false
+                    any = true
+                end
+            end
+        end
+        if headRow and folded > 0 then
+            headRow.name = headRow.name .. ("  |cff8c8c8c(+%d more %s of this package)|r")
+                :format(folded, ns.Plural(folded, "module", "modules"))
+        end
+    end
+    if not any then return nil end
+    for _, row in ipairs(rows) do
+        if row.entry then
+            local plain = {}
+            for i, p in ipairs(row.parts) do plain[i] = PartText(p) end
+            row.text = (row.first and "     • " or "         + ") .. row.name .. "  —  " .. table.concat(plain, "  ·  ")
+        end
+    end
+    return rows
+end
+
+function UI.BuildBlocks()
+    local opts = ns.db.opts
+    local blocks = {}
+    if opts.help then blocks[1] = { kind = "legend", text = LEGEND } end
+    local res = ns.results
+    if not res then
+        blocks[#blocks + 1] = { kind = "empty", text = "First scan in progress…" }
+        return blocks
+    end
+    for _, sec in ipairs(SECTIONS) do
+        local secBlock = { kind = "section", sub = sec.sub }
+        blocks[#blocks + 1] = secBlock
+        local shown = 0
+        for _, r in ipairs(res[sec.key]) do
+            local show = r.status == "conflict" or r.status == "maybe" or r.touched or not opts.onlyDup
+            if show and r.status == "none" and not opts.weak and not r.touched then show = false end
+            local rows = show and CatBlock(r, opts)
+            if rows then
+                for _, row in ipairs(rows) do blocks[#blocks + 1] = row end
+                shown = shown + 1
+            end
+        end
+        secBlock.text = sec.title .. (shown > 0 and ("  |cff8c8c8c(%d)|r"):format(shown) or "")
+        if shown == 0 then blocks[#blocks + 1] = { kind = "empty", text = sec.empty } end
+    end
+    return blocks
+end
+
+function UI.PlainText()
+    local s = ns.summary
+    local out = { "Addon Overlap — " .. ns.Day(time()) .. date(" %H:%M") }
+    if s then
+        out[#out + 1] = ("Addons: %d installed, %d enabled · Conflicts: %d · Possible: %d · Similar modules: %d")
+            :format(s.installed, s.enabled, s.conflict, s.maybe, s.similar)
+    end
+    for _, b in ipairs(UI.BuildBlocks()) do
+        if b.kind == "section" or b.kind == "head" then
+            out[#out + 1] = ""
+            out[#out + 1] = ns.strip(b.text)
+        elseif b.kind == "entry" or b.kind == "empty" then
+            out[#out + 1] = ns.strip(b.text)
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+------------------------------------------------------------------------------------------------ window
+local function MakeButton(parent, text, width, onClick)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width, 24)
+    b:SetNormalFontObject(Font("Btn", 13, 1, 0.82, 0))
+    b:SetHighlightFontObject(Font("BtnHi", 13, 1, 1, 1))
+    b:SetDisabledFontObject(Font("BtnDis", 13, 0.5, 0.5, 0.5))
+    b:SetText(text)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+UI.MakeButton = MakeButton
+
+local function Tip(owner, title, text)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(title, 1, 1, 1)
+    if text then GameTooltip:AddLine(text, 0.85, 0.85, 0.85, true) end
+    GameTooltip:Show()
+end
+
+-- a check box right of `prev`; returns its label, for the next one to sit after
+local function MakeCheck(parent, prev, gap, label, key, tip)
+    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb:SetPoint("LEFT", prev, "RIGHT", gap, 0)
+    local fs = cb.Text or cb.text
+    if not fs then fs = cb:CreateFontString(nil, "OVERLAY") end
+    fs:SetFontObject(FONT.Body())
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+    fs:SetText(label)
+    cb:SetChecked(ns.db.opts[key] and true or false)
+    cb:SetScript("OnClick", function(self)
+        ns.db.opts[key] = self:GetChecked() and true or false
+        UI.Refresh()
+    end)
+    if tip then
+        cb:SetScript("OnEnter", function(self) Tip(self, label, tip) end)
+        cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    return fs
+end
+
+-- a count at the top: big number, a word, the status color (gray when there are none)
+local function MakeChip(parent, def)
+    local c = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    c:SetSize(124, 40)
+    c:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    c.num = c:CreateFontString(nil, "OVERLAY")
+    c.num:SetFontObject(FONT.Chip())
+    c.num:SetPoint("LEFT", 12, 0)
+    c.word = c:CreateFontString(nil, "OVERLAY")
+    c.word:SetFontObject(FONT.Name())
+    c.word:SetPoint("LEFT", c.num, "RIGHT", 8, 0)
+    c.word:SetText(def.label)
+    c.def = def
+    c:EnableMouse(true)
+    c:SetScript("OnEnter", function(self) Tip(self, def.label, def.tip) end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return c
+end
+
+local function Create()
+    if frame then return frame end
+    local f = CreateFrame("Frame", "AddonOverlapFrame", UIParent, "BackdropTemplate")
+    f:SetSize(W, H)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    f:SetBackdropColor(0.047, 0.055, 0.075, 0.97)
+    f:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 0.8)
+    tinsert(UISpecialFrames, "AddonOverlapFrame")
+
+    -- title
+    local title = f:CreateFontString(nil, "OVERLAY")
+    title:SetFontObject(FONT.Title())
+    title:SetPoint("TOPLEFT", 16, -14)
+    title:SetText("Addon Overlap")
+    local sub = f:CreateFontString(nil, "OVERLAY")
+    sub:SetFontObject(FONT.Small())
+    sub:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 10, 2)
+    sub:SetText("addons that do the same job")
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -2, -2)
+
+    -- the counts, then the scan state next to them (two short lines: they never wrap)
+    local prev
+    for i, def in ipairs(CHIPS) do
+        local c = MakeChip(f, def)
+        if prev then c:SetPoint("LEFT", prev, "RIGHT", 8, 0) else c:SetPoint("TOPLEFT", 16, -46) end
+        chips[i], prev = c, c
+    end
+    infoFS = f:CreateFontString(nil, "OVERLAY")
+    infoFS:SetFontObject(FONT.Small())
+    -- one anchor only: a second one on the window's right edge would also pull it to the window's middle
+    infoFS:SetPoint("LEFT", prev, "RIGHT", 18, 0)
+    infoFS:SetWidth(W - 16 - (#CHIPS * 124 + (#CHIPS - 1) * 8 + 16) - 18)
+    infoFS:SetJustifyH("LEFT")
+    infoFS:SetSpacing(4)
+
+    -- buttons: everyday ones on the left, the one that forgets data alone on the right
+    local scanBtn = MakeButton(f, "Scan again", 110, function() ns.Scan() UI.UpdateSummary() end)
+    scanBtn:SetPoint("TOPLEFT", 14, -98)
+    local copyBtn = MakeButton(f, "Copy as text", 120, function() UI.ShowCopy() end)
+    copyBtn:SetPoint("LEFT", scanBtn, "RIGHT", 8, 0)
+    helpBtn = MakeButton(f, "Help", 100, function()
+        ns.db.opts.help = not ns.db.opts.help
+        UI.Refresh()
+        if ns.db.opts.help and scroll then scroll:SetVerticalScroll(0) end
+    end)
+    helpBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
+    -- shown once something was turned off here: most changes need a reload
+    reloadBtn = MakeButton(f, "Reload UI", 110, function() ReloadUI() end)
+    reloadBtn:SetPoint("LEFT", helpBtn, "RIGHT", 20, 0)
+    reloadBtn:SetNormalFontObject(Font("BtnReload", 13, 0.4, 1, 0.4))
+    reloadBtn:Hide()
+    local clearBtn = MakeButton(f, "Clear history", 120, function() ConfirmClear() end)
+    clearBtn:SetPoint("TOPRIGHT", -16, -98)
+
+    -- filters
+    local showFS = f:CreateFontString(nil, "OVERLAY")
+    showFS:SetFontObject(FONT.Small())
+    showFS:SetPoint("TOPLEFT", 18, -138)
+    showFS:SetText("Show:")
+    local last = MakeCheck(f, showFS, 8, "Only duplicates", "onlyDup",
+        "Show only features that more than one addon has.")
+    last = MakeCheck(f, last, 18, "Weak hints", "weak",
+        "Also show addons that only listen to the event, or that did it only when you clicked.")
+    MakeCheck(f, last, 18, "Disabled addons", "disabled",
+        "Also show addons turned off in the addon list (they don't count as a duplicate).")
+
+    local line = f:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.3)
+    line:SetPoint("TOPLEFT", 12, -162)
+    line:SetPoint("TOPRIGHT", -12, -162)
+    line:SetHeight(1)
+
+    local sf = CreateFrame("ScrollFrame", "AddonOverlapScroll", f, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 14, -170)
+    sf:SetPoint("BOTTOMRIGHT", -36, 14)
+    content = CreateFrame("Frame", nil, sf)
+    content:SetSize(W - 54, 10)
+    sf:SetScrollChild(content)
+    scroll = sf
+
+    f:SetScript("OnShow", function() UI.Refresh() end)
+    f:Hide()
+    frame = f
+    return f
+end
+
+------------------------------------------------------------------------------------------------ drawing the list
+local PAD_X, PAD_R = 14, 12 -- inside a card: left (after the color stripe) and right
+local CARD_GAP = 10
+local ACT_W, ACT_H, ACT_GAP = 96, 22, 4
+local ACTIONS_W = 2 * ACT_W + 10 + 8 -- room kept on the right of every addon row
+
+-- a text at x, y (from the list's top left); w = 0: one line as wide as the text. Returns its height and the text.
+local function NextFS(font, x, y, w, text, justify, spacing)
+    nFs = nFs + 1
+    local fs = fsPool[nFs]
+    if not fs then
+        fs = content:CreateFontString(nil, "OVERLAY")
+        fs:SetJustifyV("TOP")
+        fs:SetWordWrap(true)
+        fsPool[nFs] = fs
+    end
+    fs:SetFontObject(FONT[font]())
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetSpacing(spacing or 3)
+    fs:SetNonSpaceWrap(false)
+    fs:SetWidth(w)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+    fs:SetText(text)
+    fs:Show()
+    return fs:GetStringHeight(), fs
+end
+
+local function TextWidth(fs)
+    local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+    if type(w) ~= "number" or w <= 0 then w = fs:GetStringWidth() end
+    return math.ceil(w or 0) + 1
+end
+
+local function NextTex(layer, x, y, w, h, rgb, a, sub)
+    nTex = nTex + 1
+    local t = texPool[nTex]
+    if not t then
+        t = content:CreateTexture(nil, "BACKGROUND")
+        texPool[nTex] = t
+    end
+    t:SetDrawLayer(layer, sub or 0)
+    t:SetColorTexture(rgb[1], rgb[2], rgb[3], a)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+    t:SetSize(w, h)
+    t:Show()
+end
+
+local function ActionButton(i)
+    local b = btnPool[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    b:SetSize(ACT_W, ACT_H)
+    b:SetHighlightFontObject(Font("ActHi", 13, 1, 1, 1))
+    b:SetScript("OnClick", function(self)
+        if GameTooltip then GameTooltip:Hide() end
+        if self.fn then self.fn() end
+        UI.Refresh()
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(self.label or "", 1, 1, 1)
+        GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btnPool[i] = b
+    return b
+end
+
+local WHITE_RGB = { 1, 1, 1 }
+
+-- One evidence line at x, y, at most w wide: words, and code in its own dark field. What doesn't fit on the
+-- line goes to the next one; code longer than a whole line breaks inside its field. Returns the height used.
+local function PartLine(p, x, y, w)
+    if not p.code then
+        return (NextFS("Detail", x, y, w, p.text, nil, 4))
+    end
+    local items = {}
+    if p.label then items[#items + 1] = { text = p.label } end
+    items[#items + 1] = { code = p.code, dim = p.dim }
+    if p.tail then items[#items + 1] = { text = p.tail } end
+    local cx, top, lineH = x, y, CODE_H
+    for _, it in ipairs(items) do
+        if it.text then
+            local h, fs = NextFS("Detail", cx, top, 0, it.text)
+            local tw = TextWidth(fs)
+            if cx > x and cx + tw > x + w then
+                top, cx, lineH = top + lineH + 4, x, CODE_H
+            end
+            if tw > w then
+                fs:SetWidth(w)
+                tw, h = w, fs:GetStringHeight()
+            end
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", content, "TOPLEFT", cx, -(top + 2))
+            lineH = math.max(lineH, h + 2)
+            cx = cx + tw + 6
+        else
+            local h, fs = NextFS(it.dim and "CodeDim" or "Code", cx, top, 0, it.code)
+            local tw = TextWidth(fs)
+            local boxW = tw + 2 * CODE_PAD
+            if cx > x and cx + boxW > x + w then
+                top, cx, lineH = top + lineH + 4, x, CODE_H
+            end
+            if boxW > w then
+                boxW, tw = w, w - 2 * CODE_PAD
+                fs:SetNonSpaceWrap(true)
+                fs:SetWidth(tw)
+                h = fs:GetStringHeight()
+            end
+            local boxH = math.max(CODE_H, h + 6)
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", content, "TOPLEFT", cx + CODE_PAD, -(top + math.floor((boxH - h) / 2)))
+            NextTex("ARTWORK", cx, top, boxW, boxH, CODE_EDGE, 0.16, 1)
+            NextTex("ARTWORK", cx + 1, top + 1, boxW - 2, boxH - 2, CODE_BG, 0.92, 2)
+            lineH = math.max(lineH, boxH)
+            cx = cx + boxW + 6
+        end
+    end
+    return top + lineH - y
+end
+
+function UI.Render(blocks)
+    nFs, nTex, nBtn = 0, 0, 0
+    local width = content:GetWidth() - 2
+    local y = 4
+    local card -- the open card: { top, rgb }
+
+    local function closeCard()
+        if not card then return end
+        local h = y - card.top
+        NextTex("BACKGROUND", 0, card.top, width, h, WHITE_RGB, 0.045)
+        NextTex("BORDER", 0, card.top, 3, h, card.rgb, 0.9)
+        y = y + CARD_GAP
+        card = nil
+    end
+
+    for i, b in ipairs(blocks) do
+        if b.kind ~= "entry" then closeCard() end
+        if b.kind == "legend" or b.kind == "empty" then
+            card = { top = y, rgb = b.kind == "legend" and ACCENT or GRAY }
+            y = y + 12
+            y = y + NextFS(b.kind == "legend" and "Detail" or "Small", PAD_X, y, width - PAD_X - PAD_R, b.text, nil, 4)
+            y = y + 12
+            closeCard()
+        elseif b.kind == "section" then
+            if i > 1 then y = y + 10 end
+            y = y + NextFS("Section", 2, y, width - 4, b.text) + 2
+            if b.sub then y = y + NextFS("Small", 2, y, width - 4, b.sub) end
+            y = y + 6
+            NextTex("BORDER", 2, y, width - 4, 1, ACCENT, 0.35)
+            y = y + 12
+        elseif b.kind == "head" then
+            card = { top = y, rgb = (STATUS[b.status] or STATUS.none).rgb }
+            y = y + 12
+            local h = NextFS("Head", PAD_X, y, width - PAD_X - PAD_R - 110, b.head)
+            NextFS("Small", width - PAD_R - 110, y + 2, 110, b.count or "", "RIGHT")
+            y = y + h
+            if b.clash then
+                y = y + 4
+                y = y + NextFS("Detail", PAD_X, y, width - PAD_X - PAD_R, b.clash)
+            end
+            y = y + 10
+        elseif b.kind == "entry" then
+            local x
+            if b.first then
+                -- a thin line between addons (the first one also closes the heading)
+                NextTex("BORDER", PAD_X, y, width - PAD_X - PAD_R, 1, WHITE_RGB, 0.08)
+                y = y + 10
+                x = PAD_X
+            else
+                -- another module of the same package: right under it, pushed in
+                y = y - 4
+                x = PAD_X + 18
+            end
+            local textW = width - x - PAD_R - ACTIONS_W
+            local name = b.first and b.name or ("|cff8c8c8c+|r  " .. b.name)
+            local h = NextFS("Name", x, y, textW, name)
+            local py = y + h + 4
+            for _, p in ipairs(b.parts or {}) do
+                py = py + PartLine(p, x + 12, py, textW - 12) + 4
+            end
+            local rowH = py - 4 - y
+            local acts = b.actions
+            if acts and #acts > 0 then
+                -- the buttons sit on the right, the last one (the whole addon) at the edge and a bit apart
+                local bx = -(content:GetWidth() - width) - PAD_R
+                for j = #acts, 1, -1 do
+                    local act = acts[j]
+                    nBtn = nBtn + 1
+                    local btn = ActionButton(nBtn)
+                    btn:ClearAllPoints()
+                    btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", bx, -(y - 3))
+                    btn:SetNormalFontObject(BTN_FONT[act[4] or "primary"]())
+                    btn:SetText(act[1])
+                    btn.label, btn.tip, btn.fn = act[1], act[2], act[3]
+                    btn:Show()
+                    bx = bx - ACT_W - (act[4] == "danger" and 10 or ACT_GAP)
+                end
+                if rowH < ACT_H - 3 then rowH = ACT_H - 3 end
+            end
+            y = y + rowH + 10
+        end
+    end
+    closeCard()
+
+    for i = nFs + 1, #fsPool do fsPool[i]:Hide() end
+    for i = nTex + 1, #texPool do texPool[i]:Hide() end
+    for i = nBtn + 1, #btnPool do btnPool[i]:Hide() end
+    content:SetHeight(y + 8)
+end
+
+function UI.UpdateSummary()
+    if not infoFS then return end
+    if reloadBtn then
+        if ns.session.reloadNeeded then reloadBtn:Show() else reloadBtn:Hide() end
+    end
+    if helpBtn then helpBtn:SetText(ns.db.opts.help and "Hide help" or "Help") end
+    local s = ns.summary
+    for _, c in ipairs(chips) do
+        local n = s and s[c.def.key]
+        local on = (n or 0) > 0
+        local rgb = on and STATUS[c.def.status].rgb or GRAY
+        c.num:SetText(n and tostring(n) or "…")
+        c.num:SetTextColor(rgb[1], rgb[2], rgb[3])
+        c:SetBackdropColor(rgb[1], rgb[2], rgb[3], on and 0.14 or 0.05)
+        c:SetBackdropBorderColor(rgb[1], rgb[2], rgb[3], on and 0.75 or 0.3)
+    end
+    local line1 = s and ("|cffffffff%d|r addons installed  ·  |cffffffff%d|r enabled"):format(s.installed, s.enabled)
+        or "Counting addons…"
+    local line2
+    if ns.scanCo then
+        line2 = ("|cffffd200Scanning addon settings… %d/%d|r"):format(ns.scanProgress.done, ns.scanProgress.total)
+    else
+        line2 = ("Last scan %s  ·  actions recorded since %s")
+            :format(ns.lastScan and date("%H:%M", ns.lastScan) or "—", ns.Day(ns.db.since))
+    end
+    infoFS:SetText(line1 .. "\n" .. line2)
+end
+
+function UI.Refresh()
+    if not frame or not frame:IsShown() then return end
+    if ns.inventory then ns.Analyze() end
+    UI.Render(UI.BuildBlocks())
+    UI.UpdateSummary()
+end
+
+local refreshPending
+function UI.OnData(now)
+    if not frame or not frame:IsShown() then return end
+    if now then UI.Refresh() return end
+    if refreshPending then return end
+    refreshPending = true
+    C_Timer.After(0.5, function()
+        refreshPending = false
+        UI.Refresh()
+    end)
+end
+
+function UI.OnProgress()
+    if frame and frame:IsShown() then UI.UpdateSummary() end
+end
+
+function UI.Show()
+    if not ns.db then ns.InitDB() end
+    Create()
+    frame:Show()
+    if not ns.scanCo and (not ns.lastScan or time() - ns.lastScan > 60) then ns.Scan() end
+    UI.Refresh()
+end
+
+function UI.Toggle()
+    if frame and frame:IsShown() then frame:Hide() else UI.Show() end
+end
+
+------------------------------------------------------------------------------------------------ copy window
+function UI.ShowCopy()
+    if not copyFrame then
+        local f = CreateFrame("Frame", "AddonOverlapCopyFrame", UIParent, "BackdropTemplate")
+        f:SetSize(760, 520)
+        f:SetPoint("CENTER", 0, 20)
+        f:SetFrameStrata("DIALOG")
+        f:SetToplevel(true)
+        f:EnableMouse(true)
+        f:SetMovable(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+        f:SetBackdropColor(0.03, 0.03, 0.04, 0.98)
+        f:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 0.8)
+        tinsert(UISpecialFrames, "AddonOverlapCopyFrame")
+
+        local hint = f:CreateFontString(nil, "OVERLAY")
+        hint:SetFontObject(FONT.Small())
+        hint:SetPoint("TOPLEFT", 14, -12)
+        hint:SetText("The text is selected: press Ctrl+C to copy it. Esc closes this window.")
+
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", -2, -2)
+
+        local sf = CreateFrame("ScrollFrame", "AddonOverlapCopyScroll", f, "UIPanelScrollFrameTemplate")
+        sf:SetPoint("TOPLEFT", 12, -36)
+        sf:SetPoint("BOTTOMRIGHT", -34, 12)
+        local eb = CreateFrame("EditBox", nil, sf)
+        eb:SetMultiLine(true)
+        eb:SetAutoFocus(false)
+        eb:SetMaxLetters(0)
+        eb:SetFontObject(FONT.Body())
+        eb:SetWidth(700)
+        eb:SetScript("OnEscapePressed", function() f:Hide() end)
+        sf:SetScrollChild(eb)
+        copyFrame, copyBox = f, eb
+    end
+    copyBox:SetText(UI.PlainText())
+    copyFrame:Show()
+    copyBox:SetFocus()
+    copyBox:HighlightText()
+end

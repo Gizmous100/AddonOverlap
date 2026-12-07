@@ -1,0 +1,101 @@
+<p align="center"><img src=".github/logo.png" width="128" alt="Addon Overlap logo"></p>
+
+# Addon Overlap
+
+A World of Warcraft addon (WoW Forever) that finds addons doing the same job. Examples:
+- two addons selling your junk;
+- quest marks drawn twice over a mob;
+- three addons each opening their own bag window.
+
+It shows the evidence for each hit and lets you switch the duplicate off from the same window.
+
+Type `/overlap` in game, or click the minimap button.
+
+## Install
+
+**From CurseForge:** install it with the CurseForge app. Pick your *WoW Forever* installation first.
+
+**From GitHub:**
+1. Download the latest release zip (or *Code → Download ZIP*).
+2. Put the folder into `World of Warcraft\_forever_\Interface\AddOns\`.
+3. Make sure the folder is named exactly **`!AddonOverlap`**, with the exclamation mark. *Download ZIP* names it `AddonOverlap-main`, so rename it. The `!` makes it load before other addons, so it can see which addon calls the game's functions.
+4. Restart the game or type `/reload`.
+
+## What it finds
+
+Addon Overlap checks 65 categories:
+
+- **Automatic actions (26).** Things addons do on their own:
+  - selling grey items, repairing gear;
+  - accepting and turning in quests, gossip options;
+  - group invites, summons, resurrection, role checks;
+  - loot, loot rolls, bind confirmations;
+  - duels and guild invites, cinematics;
+  - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
+- **Similar modules and windows (39).** Bags, quest trackers, quest marks on nameplates, damage meters, maps, minimap, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
+
+Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
+
+## How it knows
+
+Each hit carries its evidence, strongest first:
+
+1. **Seen doing it.** While you play, it hooks the game functions for selling, repairing, accepting and the like. It records which addon called them, and whether your click came first or the addon acted on its own.
+2. **Saved setting.** It reads the addons' saved options and shows the exact setting, for example `MyBagsDB.autoSell = on`.
+3. **Description.** The addon's own notes in its `.toc`.
+4. **Weak hints** (off by default). Which game events an addon listens to.
+
+**CONFLICT:** at least two different addons were seen doing it, or have it switched on. **POSSIBLE** / **SIMILAR:** several addons only mention it.
+
+**Nameplates.** Out of combat, it checks the visible nameplates and finds which addon drew each quest icon or progress text such as "7/8". It flags:
+- quest marks drawn by two addons over one mob;
+- the very same icon drawn twice.
+
+## Fixing it
+
+Each addon row has buttons:
+
+- **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. **Undo** turns it back on.
+- **Options** / **Choose…** appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.
+- **Disable** turns the whole addon off, for this character or for all of them, and lists the addons that need it. **Enable again** undoes it.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/overlap` or `/ovl` | open or close the window |
+| `/overlap scan` | scan the addons again |
+| `/overlap plates` | which addon draws what over your target |
+| `/overlap quiet` | chat messages on or off |
+| `/overlap keys` | watching key presses on or off |
+| `/overlap minimap` | minimap button on or off |
+| `/overlap reset` | clear the recorded actions |
+| `/overlap help` | list the commands |
+
+## Privacy
+
+- **Nothing leaves the game.** The addon sends nothing anywhere.
+- **Key presses: only the time.** To tell your clicks from automatic actions, it notes *when* you clicked, pressed a key or a gamepad button, never *which* key. Only the last 48 times stay in memory, and they are never saved. `/overlap keys` turns this off.
+- **Other addons' settings change only on Turn off.** You confirm the change first.
+
+## Reporting a problem
+
+Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob.
+
+## Files
+
+| File | What's in it |
+|---|---|
+| `Categories.lua` | the categories: names, setting-name patterns, description keywords, hooked functions |
+| `Core.lua` | hooks, the settings scan, grouping of packages, analysis, Turn off / Disable, slash commands |
+| `UI.lua` | the main window, confirm dialogs, Copy as text |
+| `Plates.lua` | the nameplate check and `/overlap plates` |
+| `Minimap.lua` | the minimap button |
+
+A new kind of duplicate usually means a new entry in `Categories.lua`.
+
+## License
+
+[MIT](LICENSE).
+
+The code font in `media/` is JetBrains Mono, under the SIL Open Font License 1.1 ([media/JetBrainsMono-OFL.txt](media/JetBrainsMono-OFL.txt)).
