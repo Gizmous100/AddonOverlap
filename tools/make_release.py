@@ -10,7 +10,7 @@ import zipfile
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = "!AddonOverlap"
 SKIP_DIRS = {".git", ".github", "tools", ".vscode", ".idea", ".release"}
-SKIP_FILES = {".gitignore", ".gitattributes", "README.md", "Thumbs.db", "desktop.ini", ".DS_Store"}
+SKIP_FILES = {".gitignore", ".gitattributes", ".pkgmeta", "README.md", "Thumbs.db", "desktop.ini", ".DS_Store"}
 
 out = sys.argv[1]
 if os.path.exists(out):
