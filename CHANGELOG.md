@@ -1,5 +1,12 @@
 # Addon Overlap
 
+## 1.1.1
+
+- Tooltips of the row buttons open beside the window, so they no longer cover the rows.
+- Long setting paths keep their beginning, which names whose settings they are: `EllesmereUIDB.….addons.EllesmereUINameplates.showQuestObjectiveTypeIcon`.
+- Code too long for one line breaks between keys, and the value stays next to its setting.
+- **Choose…** on an addon whose setting is already off no longer warns about switching it off.
+
 ## 1.1.0
 
 First public release.

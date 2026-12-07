@@ -343,6 +343,12 @@ local function Actions(e, cat)
             label = "Options"
             tip = ("%s picks which addon does this (it changes the other addons' settings itself). Choose in its "
                 .. "options.\n\nOpens %s's options."):format(manager, manager)
+        elseif e.setOff and not e.setOn then
+            -- already off: nothing to warn about, only where to change it
+            label = "Choose…"
+            tip = ("%s decides whether %s does this. It is off now. To change that, choose in %s, so the two "
+                .. "addons stay in step.\n\nOpens |cffffffff%s|r's options, not %s's.")
+                :format(manager, a.name, manager, manager, a.name)
         else
             label = "Choose…"
             tip = ("%s decides whether %s does this, and changes %s's setting itself. Switching it off here could "
@@ -761,6 +767,21 @@ local function NextTex(layer, x, y, w, h, rgb, a, sub)
     t:Show()
 end
 
+-- A row button's tooltip goes beside the window, level with the button, so it never covers the rows it explains:
+-- right of the window, or left of it when the screen ends there. Call it after GameTooltip:Show(), which sizes it.
+local function TipBesideWindow(owner)
+    local s, ts = owner:GetEffectiveScale(), GameTooltip:GetEffectiveScale()
+    local k = s / ts -- the window's units in the tooltip's
+    local fl, fr, ol, oright = frame:GetLeft(), frame:GetRight(), owner:GetLeft(), owner:GetRight()
+    local screenRight = UIParent:GetRight() * UIParent:GetEffectiveScale()
+    GameTooltip:ClearAllPoints()
+    if fr * s + 8 * ts + GameTooltip:GetWidth() * ts <= screenRight then
+        GameTooltip:SetPoint("TOPLEFT", owner, "TOPRIGHT", (fr - oright) * k + 8, 0)
+    else
+        GameTooltip:SetPoint("TOPRIGHT", owner, "TOPLEFT", -((ol - fl) * k + 8), 0)
+    end
+end
+
 local function ActionButton(i)
     local b = btnPool[i]
     if b then return b end
@@ -774,10 +795,12 @@ local function ActionButton(i)
     end)
     b:SetScript("OnEnter", function(self)
         if not self.tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        local beside = frame and frame:GetRight() and self:GetRight()
+        GameTooltip:SetOwner(self, beside and "ANCHOR_NONE" or "ANCHOR_LEFT")
         GameTooltip:SetText(self.label or "", 1, 1, 1)
         GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true)
         GameTooltip:Show()
+        if beside then TipBesideWindow(self) end
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     btnPool[i] = b
@@ -785,6 +808,42 @@ local function ActionButton(i)
 end
 
 local WHITE_RGB = { 1, 1, 1 }
+
+-- Code split where it can break: after each "." of a path and each ", " of a list. "= off" stays with its key.
+local function CodeTokens(code)
+    local out, start = {}, 1
+    while start <= #code do
+        local e = code:find("[.,]", start)
+        if not e then
+            out[#out + 1] = code:sub(start)
+            break
+        end
+        e = select(2, code:find("^%s*", e + 1)) -- the spaces after a comma go with it
+        out[#out + 1] = code:sub(start, e)
+        start = e + 1
+    end
+    return out
+end
+
+-- Puts code longer than maxW on several lines, breaking between keys, not inside them.
+local function WrapCode(fs, code, maxW)
+    local lines, cur = {}, ""
+    for _, t in ipairs(CodeTokens(code)) do
+        if cur == "" then
+            cur = t
+        else
+            fs:SetText(cur .. t)
+            if TextWidth(fs) > maxW then
+                lines[#lines + 1] = (cur:gsub("%s+$", ""))
+                cur = t
+            else
+                cur = cur .. t
+            end
+        end
+    end
+    lines[#lines + 1] = cur
+    fs:SetText(table.concat(lines, "\n"))
+end
 
 -- One evidence line at x, y, at most w wide: words, and code in its own dark field. What doesn't fit on the
 -- line goes to the next one; code longer than a whole line breaks inside its field. Returns the height used.
@@ -821,7 +880,8 @@ local function PartLine(p, x, y, w)
             end
             if boxW > w then
                 boxW, tw = w, w - 2 * CODE_PAD
-                fs:SetNonSpaceWrap(true)
+                WrapCode(fs, it.code, tw)
+                fs:SetNonSpaceWrap(true) -- a single key longer than the line still breaks
                 fs:SetWidth(tw)
                 h = fs:GetStringHeight()
             end

@@ -690,10 +690,20 @@ local function MaybeYield()
     if debugprofilestop() - scan.sliceStart > 6 then coroutine.yield() end
 end
 
+-- A setting's path to show. A long one keeps its first key (whose settings) and its last keys (which setting), and
+-- drops whole keys from the middle: "EllesmereUIDB.….addons.EllesmereUINameplates.showQuestObjectiveTypeIcon".
 local function PathText(path, k)
     local s = path .. "." .. tostring(k)
-    if #s > 72 then s = "…" .. s:sub(-70) end
-    return s
+    if #s <= 72 then return s end
+    local root = s:match("^[^.]+")
+    if #root > 28 then return "…" .. s:sub(-70) end
+    local keep = 68 - #root
+    local tail = s:sub(-keep)
+    if s:sub(-keep - 1, -keep - 1) ~= "." then
+        tail = tail:match("^[^.]*%.(.+)$") -- start the end part at a whole key
+    end
+    if not tail then return "…" .. s:sub(-70) end -- its last key alone is that long
+    return root .. ".…." .. tail
 end
 
 local MAXDEPTH, SRC_BUDGET = 7, 25000
