@@ -100,6 +100,7 @@ local LEGEND = table.concat({
     "    |cffffd200Options|r — this addon decides it for the others too: open its window.",
     "    |cffffd200Choose…|r — another addon decides it for this one: open that one.",
     "    |cffff7373Disable|r — turn the whole addon off (after /reload).   Everything can be undone here.",
+    "    |cffffd200Mute chat|r — on a conflict you keep on purpose: no chat messages about it, it stays listed here.",
     "",
     "|cffa6a6a6Modules of one package (e.g. ControllerForever and ControllerForever_Bags) count as one addon.|r",
 }, "\n")
@@ -529,11 +530,35 @@ local function CatBlock(r, opts)
         clashWhen = seenOn and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
             or ("last: %s"):format(Date(seen.clashAt))
     end
+    -- a conflict kept on purpose: no chat messages about it (Core.lua, muted conflicts)
+    local mute, muteNote
+    if r.mute == "all" then
+        muteNote = ("|cff8c8c8cChat muted (%s): no messages about it. An addon that starts doing it too is still "
+            .. "reported.|r"):format(Date(ns.MutedSince(cat.key)))
+        mute = { "Unmute chat", "Addon Overlap writes about this in chat again.", function()
+            ns.Unmute(cat.key)
+            ns.Print(("%s: chat messages on again."):format(cat.name))
+        end }
+    elseif r.status == "conflict" or r.mute then
+        if r.mute == "part" then
+            muteNote = ("|cffffa21fChat muted (%s), but %s joined since: messages are on again.|r")
+                :format(Date(ns.MutedSince(cat.key)), table.concat(r.muteNew, ", "))
+        end
+        mute = { "Mute chat", "You keep these addons on purpose? Addon Overlap stops writing about this in chat: "
+            .. "not when they do it, not in the summary at login. It stays listed here.\n\nAn addon that starts doing "
+            .. "it later is still reported.\n\n|cff8c8c8cAll chat messages off: /overlap quiet|r", function()
+            ns.Mute(cat.key, r.addons)
+            ns.Print(("%s: chat muted for |cffffffff%s|r. It stays listed in /overlap.")
+                :format(cat.name, table.concat(r.who, " + ")))
+        end }
+    end
     local rows = { {
         kind = "head", status = label, head = head, count = count,
         clash = clash and ("|cffff7070" .. clash .. "|r\n|cff9a9a9a" .. clashWhen .. "|r"),
+        mute = mute, muteNote = muteNote,
         text = head .. (count and ("  |cff8c8c8c(" .. count .. ")|r") or "")
-            .. (clash and ("\n         |cffff7070" .. clash .. " — " .. clashWhen .. "|r") or ""),
+            .. (clash and ("\n         |cffff7070" .. clash .. " — " .. clashWhen .. "|r") or "")
+            .. (muteNote and ("\n         " .. muteNote) or ""),
     } }
     local any = false
     for _, g in ipairs(r.groups) do
@@ -892,6 +917,19 @@ local function ActionButton(i)
     return b
 end
 
+-- the next row button, its top right corner `right` from the list's right edge and `top` down from its top
+-- act = { label, tooltip, onClick, style }
+local function PlaceButton(act, right, top)
+    nBtn = nBtn + 1
+    local btn = ActionButton(nBtn)
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", right, -top)
+    btn:SetNormalFontObject(BTN_FONT[act[4] or "primary"]())
+    btn:SetText(act[1])
+    btn.label, btn.tip, btn.fn = act[1], act[2], act[3]
+    btn:Show()
+end
+
 local WHITE_RGB = { 1, 1, 1 }
 
 -- Code split where it can break: after each "." of a path and each ", " of a list. "= off" stays with its key.
@@ -1015,12 +1053,22 @@ function UI.Render(blocks)
         elseif b.kind == "head" then
             card = { top = y, rgb = (STATUS[b.status] or STATUS.none).rgb }
             y = y + 12
-            local h = NextFS("Head", PAD_X, y, width - PAD_X - PAD_R - 110, b.head)
-            NextFS("Small", width - PAD_R - 110, y + 2, 110, b.count or "", "RIGHT")
-            y = y + h
+            -- the count on the right; the Mute chat button, when there is one, at the edge right of it
+            local right = 110
+            if b.mute then
+                PlaceButton(b.mute, -(content:GetWidth() - width) - PAD_R, y - 3)
+                right = right + ACT_W + 8
+            end
+            local h = NextFS("Head", PAD_X, y, width - PAD_X - PAD_R - right, b.head)
+            NextFS("Small", width - PAD_R - right, y + 2, 110, b.count or "", "RIGHT")
+            y = y + math.max(h, b.mute and ACT_H - 3 or 0)
             if b.clash then
                 y = y + 4
                 y = y + NextFS("Detail", PAD_X, y, width - PAD_X - PAD_R, b.clash)
+            end
+            if b.muteNote then
+                y = y + 4
+                y = y + NextFS("Small", PAD_X, y, width - PAD_X - PAD_R, b.muteNote)
             end
             y = y + 10
         elseif b.kind == "entry" then
@@ -1049,14 +1097,7 @@ function UI.Render(blocks)
                 local bx = -(content:GetWidth() - width) - PAD_R
                 for j = #acts, 1, -1 do
                     local act = acts[j]
-                    nBtn = nBtn + 1
-                    local btn = ActionButton(nBtn)
-                    btn:ClearAllPoints()
-                    btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", bx, -(y - 3))
-                    btn:SetNormalFontObject(BTN_FONT[act[4] or "primary"]())
-                    btn:SetText(act[1])
-                    btn.label, btn.tip, btn.fn = act[1], act[2], act[3]
-                    btn:Show()
+                    PlaceButton(act, bx, y - 3)
                     bx = bx - ACT_W - (act[4] == "danger" and 10 or ACT_GAP)
                 end
                 if rowH < ACT_H - 3 then rowH = ACT_H - 3 end

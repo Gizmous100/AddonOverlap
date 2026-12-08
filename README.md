@@ -66,6 +66,8 @@ Each addon row has buttons:
 - **Options** / **Choose…** appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.
 - **Disable** turns the whole addon off, for this character or for all of them, and lists the addons that need it. **Enable again** undoes it.
 
+To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap then stops writing about it in chat, including the summary at login, but the window still lists it. If another addon starts doing the same thing, you get a message again. **Unmute chat** turns the messages back on. To turn off all chat messages, use `/overlap quiet`.
+
 ## Commands
 
 | Command | What it does |

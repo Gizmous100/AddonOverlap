@@ -1,5 +1,9 @@
 # Addon Overlap
 
+## 1.5.0
+
+- **New: Mute chat on a conflict you keep.** Each CONFLICT card has a **Mute chat** button. After you click it, Addon Overlap stops writing about that conflict in chat and leaves it out of the summary at login. The window still lists it. If another addon starts doing the same thing, you get a message again. **Unmute chat** turns the messages back on.
+
 ## 1.4.1
 
 - **Herb and ore pins with the game's icons are recognized.** TheSentenced's guild pins (the Mining and Herbalism icons) on GatherMate2's nodes now go to "Herbs and ore on the map", not to "other icons". Its map switches get a **Turn off**.

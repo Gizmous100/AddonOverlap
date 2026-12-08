@@ -388,7 +388,7 @@ local function Record(catKey, owners, samples, unitName, key, subject)
         s.clashSample = unitName .. ": " .. table.concat(parts, " · ")
         ns.NotifyOnce("plates:" .. catKey .. ":" .. s.clashWith,
             ("%s: |cffff5555%s shows it %s, from %s|r. Details: /overlap"):format(cat.name, subject or unitName,
-                #distinct == 2 and "twice" or (#distinct .. " times"), s.clashWith))
+                #distinct == 2 and "twice" or (#distinct .. " times"), s.clashWith), catKey, distinct)
     end
     if ns.UI and ns.UI.OnData then ns.UI.OnData() end
 end

@@ -200,7 +200,7 @@ local function Note(cat, addon, sample)
     if #distinct >= 2 then
         local who = table.concat(distinct, " + ")
         ns.NotifyOnce("windows:" .. cat.key .. ":" .. who,
-            ("%s: |cffff5555seen from %s|r. Details: /overlap"):format(cat.name, who))
+            ("%s: |cffff5555seen from %s|r. Details: /overlap"):format(cat.name, who), cat.key, distinct)
     end
     if ns.UI and ns.UI.OnData then ns.UI.OnData() end
 end

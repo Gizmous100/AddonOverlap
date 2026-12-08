@@ -51,10 +51,13 @@ function ns.Print(msg)
     (DEFAULT_CHAT_FRAME or ChatFrame1):AddMessage(PREFIX .. msg)
 end
 
-function ns.NotifyOnce(key, msg)
+-- `catKey` and `addons` (the addons the message is about): no message when you muted that conflict with all of them
+-- in it
+function ns.NotifyOnce(key, msg, catKey, addons)
     if ns.session.notified[key] then return end
     ns.session.notified[key] = true
     if ns.db and ns.db.opts.notify == false then return end
+    if catKey and addons and ns.MuteState(catKey, addons) == "all" then return end
     ns.Print(msg)
 end
 
@@ -487,8 +490,10 @@ function ns.Record(c, manual)
             if name ~= c.addon and (o.auto or 0) > 0 and not ns.Related(name, c.addon) then others[#others + 1] = name end
         end
         if #others > 0 then
+            local involved = { c.addon }
+            for _, o in ipairs(others) do involved[#involved + 1] = o end
             ns.NotifyOnce("new:" .. c.cat .. ":" .. c.addon, ("%s: |cffffffff%s|r does it too (already doing it: %s). Details: /overlap")
-                :format(cat.name, c.addon, tconcat(others, ", ")))
+                :format(cat.name, c.addon, tconcat(others, ", ")), c.cat, involved)
         end
     end
     -- two addons acting on the same window / event
@@ -512,7 +517,7 @@ function ns.Record(c, manual)
                 s.clashWith = tconcat(a.list, " + ")
                 s.clashAt = time()
                 ns.NotifyOnce("clash:" .. c.cat, ("%s: |cffff5555done at the same moment by %s|r. Details: /overlap")
-                    :format(cat.name, s.clashWith))
+                    :format(cat.name, s.clashWith), c.cat, a.list)
             end
         end
     end
@@ -1004,6 +1009,47 @@ function ns.TurnBackOn(addon, catKey)
     return n
 end
 
+------------------------------------------------------------------------------------------------ muted conflicts
+-- Conflicts you keep on purpose: no chat messages about them, the window still lists them. A mute keeps the addons
+-- that were in the conflict then, so an addon that joins it later is still reported.
+-- AddonOverlapDB.muted[category] = { addons = { names }, when }
+local function InMute(list, name)
+    for _, m in ipairs(list) do
+        if m == name or ns.Related(m, name) then return true end
+    end
+    return false
+end
+
+-- "all": muted, with every one of `names` in it; "part": muted, but not with all of them (the new ones come second);
+-- nil: not muted
+function ns.MuteState(catKey, names)
+    local m = ns.db and ns.db.muted[catKey]
+    if not m then return nil end
+    local fresh = {}
+    local inv = ns.inventory
+    for _, n in ipairs(names) do
+        -- (a name that is no installed addon isn't listed in the window either)
+        if not InMute(m.addons, n) and not (inv and not inv.byName[n]) then fresh[#fresh + 1] = n end
+    end
+    if #fresh > 0 then return "part", fresh end
+    return "all"
+end
+
+function ns.MutedSince(catKey)
+    local m = ns.db.muted[catKey]
+    return m and m.when
+end
+
+function ns.Mute(catKey, names)
+    local list = {}
+    for i, n in ipairs(names) do list[i] = n end
+    ns.db.muted[catKey] = { addons = list, when = time() }
+end
+
+function ns.Unmute(catKey)
+    ns.db.muted[catKey] = nil
+end
+
 -- The addons that need this one: they stop too when it is off.
 function ns.Dependents(name)
     local out = {}
@@ -1285,11 +1331,15 @@ function ns.FinishScan()
     if not ns.session.loginReported then
         ns.session.loginReported = true
         local s = ns.summary
-        if s and (s.conflict > 0 or s.maybe > 0) and ns.db.opts.notify ~= false then
+        -- the conflicts you muted are left out
+        local c = s and s.conflict - s.muted.conflict or 0
+        local m = s and s.maybe - s.muted.maybe or 0
+        local sim = s and s.similar - s.muted.similar or 0
+        if (c > 0 or m > 0) and ns.db.opts.notify ~= false then
             ns.Print(("%d %s, %d %s to check, %d %s. Type |cffffffff/overlap|r.")
-                :format(s.conflict, ns.Plural(s.conflict, "conflict", "conflicts"),
-                    s.maybe, ns.Plural(s.maybe, "automatic action", "automatic actions"),
-                    s.similar, ns.Plural(s.similar, "group of similar modules", "groups of similar modules")))
+                :format(c, ns.Plural(c, "conflict", "conflicts"),
+                    m, ns.Plural(m, "automatic action", "automatic actions"),
+                    sim, ns.Plural(sim, "group of similar modules", "groups of similar modules")))
         end
     end
 end
@@ -1338,7 +1388,8 @@ function ns.Analyze()
     local opts = db.opts
     local settings, listeners = ns.settings or {}, ns.listeners or {}
     local results = { auto = {}, feature = {} }
-    local sum = { conflict = 0, maybe = 0, similar = 0, installed = #inv.list, enabled = 0 }
+    local sum = { conflict = 0, maybe = 0, similar = 0, installed = #inv.list, enabled = 0,
+        muted = { conflict = 0, maybe = 0, similar = 0 } } -- muted: of those, the ones muted in chat
     for _, a in ipairs(inv.list) do
         if a.enabled then sum.enabled = sum.enabled + 1 end
     end
@@ -1416,12 +1467,26 @@ function ns.Analyze()
         elseif any >= 2 then status = "maybe"
         elseif any == 1 then status = "single"
         else status = "none" end
+        -- the addons in it, for a mute: every module that counts (addons), one name per package (who)
+        local addons, who = {}, {}
+        for _, g in ipairs(groups) do
+            local lead
+            for _, e in ipairs(g) do
+                if e.counts then
+                    addons[#addons + 1] = e.a.name
+                    lead = lead or e.a.name
+                end
+            end
+            if lead then who[#who + 1] = lead end
+        end
+        local mute, fresh = ns.MuteState(cat.key, addons)
         tinsert(results[cat.kind], { cat = cat, status = status, groups = groups, n = any, seen = seen,
-            touched = touched })
-        if status == "conflict" then
-            sum.conflict = sum.conflict + 1
-        elseif status == "maybe" then
-            if cat.kind == "auto" then sum.maybe = sum.maybe + 1 else sum.similar = sum.similar + 1 end
+            touched = touched, addons = addons, who = who, mute = mute, muteNew = fresh })
+        local bucket = status == "conflict" and "conflict"
+            or status == "maybe" and (cat.kind == "auto" and "maybe" or "similar") or nil
+        if bucket then
+            sum[bucket] = sum[bucket] + 1
+            if mute == "all" then sum.muted[bucket] = sum.muted[bucket] + 1 end
         end
     end
     for _, k in ipairs({ "auto", "feature" }) do
@@ -1441,6 +1506,7 @@ function ns.InitDB()
     local db = AddonOverlapDB
     db.seen = db.seen or {}
     db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when }
+    db.muted = db.muted or {} -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
     db.opts = db.opts or {}
     if db.opts.onlyDup == nil then db.opts.onlyDup = true end
     if db.opts.weak == nil then db.opts.weak = false end
