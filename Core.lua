@@ -195,6 +195,12 @@ function ns.BuildInventory()
                             if s then hit = Snip(a.raw, s, e) break end
                         end
                     end
+                    -- nkw: words that say the match means something else ("threat meter" is no damage meter)
+                    if hit and cat.nkw then
+                        for j = 1, #cat.nkw do
+                            if a.text:find(cat.nkw[j]) then hit = nil break end
+                        end
+                    end
                     if hit then a.meta[cat.key] = hit end
                 end
             end
@@ -856,6 +862,9 @@ local function GetLib(name)
     return ok and type(lib) == "table" and lib or nil
 end
 
+-- saved settings whose name doesn't start with their addon's (the game doesn't tell an addon's SavedVariables)
+local SV_OWNER = { leaplusdb = "Leatrix_Plus", leamapsdb = "Leatrix_Maps" }
+
 local function CollectSources()
     local inv = ns.inventory
     local list, seen = {}, {}
@@ -890,11 +899,14 @@ local function CollectSources()
             end
         end
     end
-    -- 3) globals that look like saved settings and start with an addon's name (MonraBagSystemDB, QuestieConfig...)
+    -- 3) globals that look like saved settings and start with an addon's name (MonraBagSystemDB, QuestieConfig...),
+    --    or are known to be its own (SV_OWNER)
     for k, v in pairs(_G) do
         if type(v) == "table" and type(k) == "string" and #k <= 64 then
-            if HasSvSuffix(norm(k)) then
+            local nk = norm(k)
+            if HasSvSuffix(nk) or SV_OWNER[nk] then
                 local addon = ns.MapName(k)
+                if not (addon and inv.byName[addon]) then addon = SV_OWNER[nk] end
                 local a = addon and inv.byName[addon]
                 if a and a.loaded then add(addon, v, k) end
             end
@@ -1519,6 +1531,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
         ns.Plates.Inspect()
     elseif msg == "tips" then
         ns.Tooltips.Inspect()
+    elseif msg == "windows" then
+        ns.Windows.Inspect()
     elseif msg == "reset" then
         wipe(ns.db.seen)
         ns.db.since = time()
@@ -1530,7 +1544,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap keys|r: watching your key presses on/off  ·  "
             .. "|cffffffff/overlap minimap|r: minimap button on/off  ·  "
             .. "|cffffffff/overlap plates|r: what each addon shows over your target  ·  "
-            .. "|cffffffff/overlap tips|r: who wrote each line of the last herb or ore tooltip")
+            .. "|cffffffff/overlap tips|r: who wrote each line of the last herb or ore tooltip  ·  "
+            .. "|cffffffff/overlap windows|r: which open windows show a known feature")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))
     else
         ns.UI.Toggle()

@@ -89,7 +89,7 @@ local LEGEND = table.concat({
     "",
     "|cffffffffThe lines under an addon|r",
     "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
-    "    |cff5ad75aseen on nameplates / node tooltips|r — what the addon was seen drawing or writing there.",
+    "    |cff5ad75aseen on nameplates / node tooltips / on screen|r — what the addon was seen drawing or writing there, or a window, tab or button of it whose heading names the feature.",
     "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
@@ -104,6 +104,11 @@ local LEGEND = table.concat({
     "|cffa6a6a6Modules of one package (e.g. ControllerForever and ControllerForever_Bags) count as one addon.|r",
 }, "\n")
 
+-- Conflicts of both kinds come first, in a section of their own; the two sections below hold the rest.
+local CONFLICTS = { title = "CONFLICTS",
+    sub = "Two or more addons really do the same thing: keep it on in one of them.",
+    empty = "No conflicts: no two addons were seen doing the same thing, or have it switched on." }
+
 local SECTIONS = {
     { key = "auto", title = "AUTOMATIC ACTIONS",
       sub = "Things addons do on their own: selling, repairing, accepting quests and invites…",
@@ -111,7 +116,7 @@ local SECTIONS = {
           .. "vendor, take and turn in a quest, open your mail, accept an invite. Addon Overlap records which addon "
           .. "did it on its own." },
     { key = "feature", title = "SIMILAR MODULES AND WINDOWS",
-      sub = "Features more than one addon has: bags, quest trackers, nameplate marks, tooltip lines…",
+      sub = "Features more than one addon has: bags, quest trackers, journals, nameplate marks, tooltip lines…",
       empty = "No similar modules." },
 }
 
@@ -320,6 +325,24 @@ local function PathsTip(list)
     return table.concat(out, "\n")
 end
 
+-- How to switch it off when there is no Turn off here (Hints.lua): the addon's own option, "none", or "generic" for
+-- an addon seen doing it whose switch wasn't found. nil when the row has a switch here, is already off in its
+-- settings, or another addon decides for it (Choose…).
+local function HintOf(e, cat)
+    local a = e.a
+    if not a.enabled or a.pendingOff then return nil end
+    if e.manager and not ns.Related(e.manager, a.name) then return nil end
+    if #ns.SwitchableSettings(a.name, cat.key) > 0 then return nil end
+    if e.setOff and not e.setOn then return nil end
+    local h = ns.HINTS and ns.HINTS[a.name] and ns.HINTS[a.name][cat.key]
+    if h then return h end
+    local act = e.action
+    -- seen doing it on its own (not a window it opened: that window is the addon itself)
+    if act and (act.auto or 0) > 0 and act.kind ~= "window" and not e.stale and not e.change then
+        return { generic = true }
+    end
+end
+
 -- the buttons for one addon on one line: { label, tooltip, onClick, style }
 -- style: nil = the feature button (gold), "danger" = the whole addon off (red), "good" = turn back on (green)
 local function Actions(e, cat)
@@ -367,6 +390,16 @@ local function Actions(e, cat)
             out[#out + 1] = { "Turn off", ("Turn this off in %s's own settings:\n%s\n\nYou will see what changes "
                 .. "and for which characters before anything is written."):format(a.name, PathsTip(list)),
                 function() ConfirmTurnOff(a, cat, list) end }
+        elseif e.hint and (e.hint.path or e.hint.generic) and ns.FindOptions(a.name) then
+            -- no switch this window can flip: open the addon's own options, where the switch is
+            local where = ns.HintPath(e.hint)
+            local tip = where and ("This window can't switch it off: %s has it in its own options.\n\n|cffffffff%s|r"
+                .. "\n\nOpens %s's options."):format(a.name, where, a.name)
+                or ("No switch for this was found in %s's saved settings (a setting still at its default isn't "
+                .. "saved there).\n\nOpens %s's options."):format(a.name, a.name)
+            out[#out + 1] = { "Options", tip, function()
+                if ns.OpenOptions(a.name) and frame then frame:Hide() end
+            end }
         end
     end
     if a.pendingOff then
@@ -401,8 +434,9 @@ local function EntryParts(e, opts, cat)
     local parts = {}
     local act = e.action
     -- seen over units / on tooltips, not an action
-    local plates = cat.watch == "plates" or cat.watch == "tips"
-    local where = cat.watch == "tips" and "on node tooltips" or "on nameplates"
+    local onScreen = act and act.kind == "window" -- a window, tab or button of it was seen (Windows.lua)
+    local plates = cat.watch == "plates" or cat.watch == "tips" or onScreen
+    local where = onScreen and "on screen" or cat.watch == "tips" and "on node tooltips" or "on nameplates"
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
     end
@@ -437,6 +471,22 @@ local function EntryParts(e, opts, cat)
         end
     end
     if e.meta then parts[#parts + 1] = { text = "|cff7fb8ffdescription: \"" .. e.meta .. "\"|r" } end
+    local h = e.hint
+    if h then
+        local where = ns.HintPath(h)
+        if where then
+            parts[#parts + 1] = { text = "|cffffd200switch in " .. e.a.name .. ":|r |cffffffff" .. where .. "|r" }
+        elseif h.none then
+            parts[#parts + 1] = { text = "|cffff9050no switch for this in " .. e.a.name .. "|r: only Disable stops it"
+                .. (type(h.none) == "string" and (" |cff8c8c8c(" .. h.none .. ")|r") or "") }
+        elseif h.page then
+            parts[#parts + 1] = { text = "|cff8c8c8ca page of " .. e.a.name .. "'s own window: it shows only when you "
+                .. "open it|r" }
+        elseif h.generic then
+            parts[#parts + 1] = { text = "|cff8c8c8cno switch for this found in its saved settings: look in its "
+                .. "options|r" }
+        end
+    end
     if e.manager and not ns.Related(e.manager, e.a.name) then
         parts[#parts + 1] = { text = "|cffc0a0ffchosen in " .. e.manager .. "|r" }
     end
@@ -486,6 +536,14 @@ local function CatBlock(r, opts)
     local any = false
     for _, g in ipairs(r.groups) do
         local first, headRow, folded = true, nil, 0
+        -- another module of the same package holds the switch (EllesmereUI for EllesmereUIForeverEssentials): it
+        -- has the Turn off, or the switch is already off there. Then no hint on this row.
+        local function OtherHasSwitch(e)
+            for _, x in ipairs(g) do
+                if x ~= e and x.a.enabled and (#ns.SwitchableSettings(x.a.name, cat.key) > 0 or x.change
+                    or (x.setOff and not x.setOn)) then return true end
+            end
+        end
         for _, e in ipairs(g) do
             -- more modules of the same package with only their description: one note on the first line
             if not first and e.level <= 1 and not e.action and not e.settings and not e.change
@@ -493,6 +551,7 @@ local function CatBlock(r, opts)
                 folded = folded + 1
             else
                 e.manager = e.a.enabled and not e.a.pendingOff and ns.ManagerOf(e.a.name, cat.key) or nil
+                e.hint = not OtherHasSwitch(e) and HintOf(e, cat) or nil
                 local name, parts = EntryParts(e, opts, cat)
                 if name then
                     local row = { kind = "entry", entry = true, first = first, name = name, parts = parts,
@@ -529,21 +588,39 @@ function UI.BuildBlocks()
         blocks[#blocks + 1] = { kind = "empty", text = "First scan in progress…" }
         return blocks
     end
-    for _, sec in ipairs(SECTIONS) do
+    -- one section: the results `take` picks, or its empty text
+    local function Section(sec, take, emptyText)
         local secBlock = { kind = "section", sub = sec.sub }
         blocks[#blocks + 1] = secBlock
         local shown = 0
-        for _, r in ipairs(res[sec.key]) do
-            local show = r.status == "conflict" or r.status == "maybe" or r.touched or not opts.onlyDup
-            if show and r.status == "none" and not opts.weak and not r.touched then show = false end
-            local rows = show and CatBlock(r, opts)
-            if rows then
-                for _, row in ipairs(rows) do blocks[#blocks + 1] = row end
-                shown = shown + 1
+        for _, key in ipairs({ "auto", "feature" }) do
+            for _, r in ipairs(res[key] or {}) do
+                if take(r, key) then
+                    local rows = CatBlock(r, opts)
+                    if rows then
+                        for _, row in ipairs(rows) do blocks[#blocks + 1] = row end
+                        shown = shown + 1
+                    end
+                end
             end
         end
         secBlock.text = sec.title .. (shown > 0 and ("  |cff8c8c8c(%d)|r"):format(shown) or "")
-        if shown == 0 then blocks[#blocks + 1] = { kind = "empty", text = sec.empty } end
+        if shown == 0 then blocks[#blocks + 1] = { kind = "empty", text = emptyText } end
+    end
+
+    local conflicts = {}
+    Section(CONFLICTS, function(r, key)
+        if r.status ~= "conflict" then return false end
+        conflicts[key] = true
+        return true
+    end, CONFLICTS.empty)
+    for _, sec in ipairs(SECTIONS) do
+        Section(sec, function(r, key)
+            if key ~= sec.key or r.status == "conflict" then return false end
+            local show = r.status == "maybe" or r.touched or not opts.onlyDup
+            if show and r.status == "none" and not opts.weak and not r.touched then show = false end
+            return show
+        end, conflicts[sec.key] and "Nothing else here: its conflicts are at the top." or sec.empty)
     end
     return blocks
 end

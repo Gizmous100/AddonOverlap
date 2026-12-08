@@ -46,6 +46,82 @@ local function HasWord(s, list)
     return false
 end
 
+------------------------------------------------------------------------------------------------ which icon
+-- WoW Forever gives a texture's file as a number (its file ID) and no atlas name, so "PortraitQuestBadge"
+-- (QuestTrackerPro) or "Crosshair_Quest_64" (EllesmereUI) can't be read off an icon. The icons addons use as quest
+-- marks, and the plain fills of frames, are set once on hidden textures: what the client gives back for each is then
+-- known. An atlas is a part of a bigger file: it is known by the file and that part.
+local KNOWN_ATLASES = { "Crosshair_Quest_64", "Crosshair_Quest_32", "Crosshair_Attack_32", "Crosshair_Attack_64",
+    "Crosshair_pickup_32", "Crosshair_pickup_64", "Crosshair_Interact_32", "Crosshair_Questturnin_32", "QuestNormal",
+    "QuestDaily", "QuestTurnin", "QuestRepeatableTurnin", "QuestLegendary", "SmallQuestBang", "QuestObjective" }
+local KNOWN_FILES = { "Interface\\TargetingFrame\\PortraitQuestBadge", "Interface\\GossipFrame\\BankerGossipIcon",
+    "Interface\\GossipFrame\\AvailableQuestIcon", "Interface\\GossipFrame\\ActiveQuestIcon",
+    "Interface\\GossipFrame\\IncompleteQuestIcon", "Interface\\GossipFrame\\DailyQuestIcon",
+    "Interface\\GossipFrame\\DailyActiveQuestIcon", "Interface\\Cursor\\Attack", "Interface\\Cursor\\Pickup",
+    "Interface\\Cursor\\Quest", "Interface\\Cursor\\QuestRepeatable", "Interface\\Cursor\\QuestTurnIn",
+    "Interface\\Cursor\\Interact",
+    -- fills, not icons (PART_WORDS)
+    "Interface\\Buttons\\WHITE8X8", "Interface\\ChatFrame\\ChatFrameBackground",
+    "Interface\\TargetingFrame\\UI-StatusBar", "Interface\\Tooltips\\UI-Tooltip-Background",
+    "Interface\\Tooltips\\UI-Tooltip-Border", "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill" }
+local known -- what the client gives back -> the name above
+
+local function CoordKey(r)
+    local t = List(r, "GetTexCoord")
+    for i = 1, #t do
+        if type(t[i]) ~= "number" or issecret(t[i]) then return "" end
+        t[i] = ("%.3f"):format(t[i])
+    end
+    return table.concat(t, ",")
+end
+
+-- A texture: its file as the client gives it (an atlas name, a path or a file ID), and that with the part shown.
+local function TexId(r)
+    local atlas = Safe(r, "GetAtlas")
+    if type(atlas) == "string" and atlas ~= "" then return atlas, atlas end
+    local file = Safe(r, "GetTextureFilePath")
+    if file == nil or file == "" then file = Safe(r, "GetTexture") end
+    if file == nil or file == "" then return nil end
+    file = tostring(file)
+    return file, file .. "@" .. CoordKey(r)
+end
+
+local function Learn()
+    known = {}
+    local ok, holder = pcall(CreateFrame, "Frame")
+    if not ok or type(holder) ~= "table" then return end
+    holder:Hide()
+    local function Probe() local okT, t = pcall(holder.CreateTexture, holder) return okT and t or nil end
+    local atlasInfo = C_Texture and C_Texture.GetAtlasInfo
+    for _, a in ipairs(KNOWN_ATLASES) do
+        local okI, info = pcall(atlasInfo or error, a)
+        local t = okI and info and Probe()
+        if t and pcall(t.SetAtlas, t, a) then
+            local _, part = TexId(t)
+            if part and part ~= a then known[part] = a end
+        end
+    end
+    for _, path in ipairs(KNOWN_FILES) do
+        local t = Probe()
+        local okS, set = false, nil
+        if t then okS, set = pcall(t.SetTexture, t, path) end
+        if okS and set ~= false then -- (a missing file would give the "missing" file's ID)
+            local file = TexId(t)
+            if file and file ~= path then known[file] = path end
+        end
+    end
+end
+
+P.LearnIcons = Learn -- (again, for the tests)
+
+-- what an icon is called (its atlas, its file, or the name it was learnt by), and what tells it apart
+local function IconOf(r)
+    local file, part = TexId(r)
+    if not file then return nil end
+    if not known then Learn() end
+    return known[part] or known[file] or file, part
+end
+
 ------------------------------------------------------------------------------------------------ who made it
 local UNKNOWN = {}
 local ownerCache = setmetatable({}, { __mode = "k" })
@@ -130,9 +206,10 @@ local function MadeBy(obj)
     if c == UNKNOWN then return nil end
     return c
 end
+ns.MadeBy = MadeBy -- (Windows.lua)
 
 ------------------------------------------------------------------------------------------------ one plate
-local function Add(found, owner, what, value, quest)
+local function Add(found, owner, what, value, quest, name)
     local e = found[owner]
     if not e then
         e = { icons = {}, n = 0 }
@@ -142,12 +219,17 @@ local function Add(found, owner, what, value, quest)
     if what == "progress" then
         e.progress = e.progress or value
     elseif what == "icon" then
-        e.icons[value] = true
+        e.icons[value] = name or value
         if quest then e.quest = e.quest or value end
     end
 end
 
--- What each addon shows on this plate: found[addon] = { progress = "7/8", quest = icon, icons = { [icon] = true } }.
+local function Short(id)
+    id = tostring(id)
+    return id:match("([^/\\]+)$") or id
+end
+
+-- What each addon shows on this plate: found[addon] = { progress = "7/8", quest = icon, icons = { [icon] = name } }.
 -- With `all`, also found["?"] (no owner known) and found["(game)"], for /overlap plates.
 local function Collect(plate, all)
     local found = {}
@@ -181,21 +263,21 @@ local function Collect(plate, all)
                         local w, h = Safe(r, "GetSize")
                         if type(w) == "number" and type(h) == "number" and w >= 8 and h >= 8 and w <= 64 and h <= 64
                             and math.max(w, h) <= 1.5 * math.min(w, h) then
-                            local id = Safe(r, "GetAtlas")
-                            if type(id) ~= "string" or id == "" then id = Safe(r, "GetTextureFilePath") end
-                            if id == nil or id == "" then id = Safe(r, "GetTexture") end
-                            if id ~= nil and id ~= "" then
-                                id = tostring(id)
-                                local low = id:lower()
+                            local name, id = IconOf(r)
+                            if name then
+                                local low = name:lower()
                                 if not HasWord(low, PART_WORDS) then
                                     -- no addon known as the maker (unknown, or only the game's plate above it):
                                     -- a file in an addon's folder tells whose it is
                                     if type(o) ~= "string" then
-                                        local byPath = ns.OwnerOfLocation(id)
+                                        local byPath = ns.OwnerOfLocation(name)
                                         if type(byPath) == "string" then o = byPath end
                                     end
-                                    if type(o) == "string" then Add(found, o, "icon", id, HasWord(low, QUEST_WORDS))
-                                    elseif all then Add(found, o == false and "(game)" or "?", "icon", id) end
+                                    if type(o) == "string" then
+                                        Add(found, o, "icon", id, HasWord(low, QUEST_WORDS), name)
+                                    elseif all then
+                                        Add(found, o == false and "(game)" or "?", "icon", id, false, name)
+                                    end
                                 end
                             end
                         end
@@ -302,18 +384,13 @@ local function Record(catKey, owners, samples, unitName, key, subject)
         for _, o in ipairs(distinct) do parts[#parts + 1] = samples[o] or "?" end
         s.clashSample = unitName .. ": " .. table.concat(parts, " · ")
         ns.NotifyOnce("plates:" .. catKey .. ":" .. s.clashWith,
-            ("%s: |cffff5555%s shows it twice, from %s|r. Details: /overlap"):format(cat.name, subject or unitName,
-                s.clashWith))
+            ("%s: |cffff5555%s shows it %s, from %s|r. Details: /overlap"):format(cat.name, subject or unitName,
+                #distinct == 2 and "twice" or (#distinct .. " times"), s.clashWith))
     end
     if ns.UI and ns.UI.OnData then ns.UI.OnData() end
 end
 ns.RecordSighting = Record -- (Tooltips.lua)
 ns.DistinctAddons = Distinct
-
-local function Short(id)
-    id = tostring(id)
-    return id:match("([^/\\]+)$") or id
-end
 
 local function CheckPlate(plate)
     if Safe(plate, "IsForbidden") then return end
@@ -332,25 +409,27 @@ local function CheckPlate(plate)
         local progress = (questUnit ~= false or e.quest) and e.progress or nil
         if progress or e.quest then
             owners[#owners + 1] = o
-            samples[o] = progress and e.quest and (progress .. " + icon") or progress or ("icon " .. Short(e.quest))
+            samples[o] = progress and e.quest and (progress .. " + icon") or progress
+                or ("icon " .. Short(e.icons[e.quest]))
         end
     end
     if #owners > 0 then Record("questPlates", owners, samples, label, key) end
 
     -- the very same icon from two addons (quest icons are counted above)
-    local byIcon = {}
+    local byIcon, nameOf = {}, {}
     for o, e in pairs(found) do
-        for id in pairs(e.icons) do
+        for id, name in pairs(e.icons) do
             if id ~= e.quest then
                 byIcon[id] = byIcon[id] or {}
                 table.insert(byIcon[id], o)
+                nameOf[id] = name
             end
         end
     end
     for id, owners in pairs(byIcon) do
         if #Distinct(owners) >= 2 then
             local samples = {}
-            for _, o in ipairs(owners) do samples[o] = "icon " .. Short(id) end
+            for _, o in ipairs(owners) do samples[o] = "icon " .. Short(nameOf[id]) end
             Record("plateIcons", owners, samples, label, key .. id)
         end
     end
@@ -406,10 +485,17 @@ function P.Inspect()
         local e = found[o]
         local parts = {}
         if e.progress then parts[#parts + 1] = "progress |cffffffff" .. e.progress .. "|r" end
-        if e.quest then parts[#parts + 1] = "quest icon |cffffffff" .. Short(e.quest) .. "|r" end
-        local others = 0
-        for id in pairs(e.icons) do if id ~= e.quest then others = others + 1 end end
-        if others > 0 then parts[#parts + 1] = ("%d other %s"):format(others, ns.Plural(others, "icon", "icons")) end
+        if e.quest then parts[#parts + 1] = "quest icon |cffffffff" .. Short(e.icons[e.quest]) .. "|r" end
+        -- the other icons by name (a file ID when the game gives no more): to tell what they are
+        local others = {}
+        for id, name in pairs(e.icons) do
+            if id ~= e.quest then others[#others + 1] = Short(name) end
+        end
+        table.sort(others)
+        if #others > 0 then
+            parts[#parts + 1] = ("%d other %s (%s)"):format(#others, ns.Plural(#others, "icon", "icons"),
+                table.concat(others, ", ", 1, math.min(#others, 4)) .. (#others > 4 and ", …" or ""))
+        end
         ns.Print(("  |cffffd200%s|r: %s"):format(o, table.concat(parts, ", ")))
     end
 end

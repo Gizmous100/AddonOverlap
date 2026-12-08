@@ -11,7 +11,11 @@ ns.Tooltips = T
 
 local issecret = issecretvalue or function() return false end
 local MAX_LINES = 40
+local RECOUNT = 300 -- the same node counts again after 5 minutes (or at once when more addons wrote on it)
+local CHECK_AT = { 0.25, 1.5 } -- seconds after the tooltip is up: a line can come late
 local tip = GameTooltip
+local countedTip = {} -- node name -> { n = addons counted, at = time }
+local refills = 0 -- times the game filled the tooltip again while it was up
 
 -- the tooltip on screen: { node = true when it is a thing in the world, data = the game's TooltipData,
 -- by = { L3 = "Mastercraft", R3 = ... } who wrote each line's left / right text, changed = { L2 = true } }
@@ -39,22 +43,31 @@ local function IsNode()
 end
 
 -- The addon whose code wrote it, or nil: the game filling its tooltip (also when an addon asked it to), no addon.
+-- Second value when nil: the nearest file on the stack ("SharedXML/Tooltip/TooltipDataRules.lua:20"), for /overlap tips.
 local function Writer()
     local stack = debugstack(2, 30, 0)
     if type(stack) ~= "string" then return nil end
+    local via
     for line in stack:gmatch("[^\n]+") do
+        if not via then
+            local loc = line:match("([%w_%-%./!]+%.lua:%d+)")
+            if loc and not loc:find("!AddonOverlap", 1, true) then
+                via = (loc:gsub("^Interface/AddOns/", ""):gsub("^Interface/", ""))
+            end
+        end
         local low = line:lower()
-        if low:find("tooltipdata", 1, true) or low:find("tooltipinfo", 1, true) then return nil end
+        if low:find("tooltipdata", 1, true) or low:find("tooltipinfo", 1, true) then return nil, via end
         local who = ns.OwnerOfLocation(line)
         if type(who) == "string" then return who end
     end
+    return nil, via
 end
 
 local function Session()
     if session then return session end
     if InCombatLockdown() or not ns.db or ns.db.opts.tips == false then return nil end
     local node, data = IsNode()
-    session = { node = node, data = data, by = {}, changed = {} }
+    session = { node = node, data = data, by = {}, changed = {}, via = {} }
     return session
 end
 
@@ -79,7 +92,7 @@ function T.Check(s)
             if text and text ~= "" then
                 local key = side .. i
                 local who = s.by[key]
-                report[#report + 1] = { who = who, changed = s.changed[key], text = text }
+                report[#report + 1] = { who = who, changed = s.changed[key], text = text, via = not who and s.via[key] or nil }
                 if who and i > 1 then
                     -- a line the game wrote and an addon changed: only the numbers the addon added
                     local before
@@ -99,27 +112,37 @@ function T.Check(s)
             end
         end
     end
-    last = { title = title, lines = report, at = time() }
-    -- the number most addons wrote; the tooltip counts once
-    local best, bestOwners
+    last = { title = title, lines = report, at = time(), refills = refills }
+    -- the number most addons wrote
+    local best, bestOwners, bestN = nil, nil, 0
     for num, map in pairs(byNum) do
         local owners = {}
         for o in pairs(map) do owners[#owners + 1] = o end
         local d = #ns.DistinctAddons(owners)
-        if d >= 2 and (not bestOwners or d > #ns.DistinctAddons(bestOwners)) then best, bestOwners = num, owners end
+        if d >= 2 and d > bestN then best, bestOwners, bestN = num, owners, d end
     end
-    if best then
-        last.shared = best
-        ns.RecordSighting("nodeTips", bestOwners, byNum[best], title, "tip:" .. title, "the tooltip of " .. title)
+    if not best then return end
+    last.shared = best
+    -- the tooltip counts once in 5 minutes; again at once when more addons wrote on it than were counted (a line
+    -- that came late, or the game filling the tooltip again without one addon's line)
+    local now, key = time(), "tip:" .. title
+    local prev = countedTip[title]
+    if prev and now - prev.at < RECOUNT then
+        if bestN <= prev.n then return end
+        key = key .. "#" .. bestN
     end
+    countedTip[title] = { n = bestN, at = now }
+    ns.RecordSighting("nodeTips", bestOwners, byNum[best], title, key, "the tooltip of " .. title)
 end
 
 local function Schedule(s)
     if s.scheduled then return end
     s.scheduled = true
-    C_Timer.After(0.25, function()
-        if session == s and tip:IsShown() then pcall(T.Check, s) end
-    end)
+    for _, delay in ipairs(CHECK_AT) do
+        C_Timer.After(delay, function()
+            if session == s and tip:IsShown() then pcall(T.Check, s) end
+        end)
+    end
 end
 
 ------------------------------------------------------------------------------------------------ hooks
@@ -155,10 +178,12 @@ local function OnAdd(self)
     if not s or not s.node then return end
     local n = self:NumLines()
     if type(n) ~= "number" or n < 1 or n > MAX_LINES then return end
-    local who = Writer()
+    local who, via = Writer()
     if who then
         s.by["L" .. n], s.by["R" .. n] = who, who
         Schedule(s)
+    else
+        s.via["L" .. n], s.via["R" .. n] = via, via
     end
     HookLines(n)
 end
@@ -166,9 +191,13 @@ end
 if tip and type(tip.AddLine) == "function" then
     hooksecurefunc(tip, "AddLine", OnAdd)
     hooksecurefunc(tip, "AddDoubleLine", OnAdd)
-    tip:HookScript("OnTooltipCleared", function() session = nil end)
+    tip:HookScript("OnTooltipCleared", function(self)
+        if self:IsShown() then refills = refills + 1 end
+        session = nil
+    end)
     tip:HookScript("OnHide", function() session = nil end)
     tip:HookScript("OnShow", function(self)
+        refills = 0
         -- the tooltip makes its lines when it first needs them: hook them on any tooltip, so they are ready when
         -- an addon changes a line of a node's tooltip before adding its own
         local n = self:NumLines()
@@ -189,9 +218,14 @@ function T.Inspect()
     ns.Print(("the last node tooltip, |cffffffff%s|r:"):format(last.title))
     for _, l in ipairs(last.lines) do
         local who = l.who and ((l.changed and "changed by " or "") .. l.who) or "game"
-        ns.Print(("  |cffffd200%s|r: %s"):format(who, l.text))
+        local via = l.via and (" |cff8c8c8c(via " .. l.via .. ")|r") or ""
+        ns.Print(("  |cffffd200%s|r%s: %s"):format(who, via, l.text))
     end
     if last.shared then
         ns.Print(("  |cffff5555%s|r is written by more than one addon."):format(last.shared))
+    end
+    if (last.refills or 0) > 0 then
+        ns.Print(("  the game filled this tooltip again %d× while it was up: an addon that writes only when the "
+            .. "tooltip opens loses its line then."):format(last.refills))
     end
 end

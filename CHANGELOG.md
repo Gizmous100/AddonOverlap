@@ -1,5 +1,27 @@
 # Addon Overlap
 
+## 1.3.0
+
+- **New: windows, tabs and buttons.** Addon Overlap reads the headings of addon windows when they open, and the titles of addon buttons' tooltips. It flags two addons that show the same kind of window, such as two dungeon journals or two trainer tabs in the spellbook. `/overlap windows` lists what it finds on screen.
+- **New: where to switch it off.** When a row has no **Turn off**, it names the option in that addon's own settings, for example `/ofa > Tooltips > Items > "Skill needed on herbs and ore"`. If the addon has no such option, the row says that only **Disable** stops it. An **Options** button opens the addon.
+- **Conflicts first:** the CONFLICTS section now heads the list.
+- **6 new categories**, 72 in all: library books, dungeon run trackers, threat meters, leveling guides, frame movers and minimap button collectors.
+- **Popular addons:**
+  - Leatrix Plus's options are read now. Its settings can't be turned off from here, so each row shows the path to the switch in `/ltp`.
+  - Bagnon, Baganator, Bartender4, Prat, Chattynator, Leatrix Maps, MinimapButtonButton, MoveAny, BlizzMove and others are recognized.
+- **Fewer false hits:** these no longer land in the wrong category:
+  - Details! as a gathering addon;
+  - voice-over packs as a dialogue window;
+  - Glowing Bars as action bars;
+  - one-button fishing as a rotation helper;
+  - leveling guides as profession helpers;
+  - GatherLite's minimap button tooltip as a herb and ore tooltip switch. If you pressed **Turn off** on it, **Undo** on that row puts it back.
+- **Nameplates:** quest icons are recognized when the game gives only file IDs. `/overlap plates` names the other icons, or gives their file ID.
+- **Herb and ore tooltips:**
+  - a tooltip is read twice, for addons that write late;
+  - it is counted again when more addons write on it;
+  - `/overlap tips` shows the file behind a line it can't attribute, and how often the game refilled the tooltip.
+
 ## 1.2.0
 
 - **New: herb and ore tooltips.** Finds addons that write the same number on a gathering node's tooltip, such as the skill it needs ("Requires 245", "Mining 245", "Mining (245)"). Each of them gets a **Turn off** button for its own switch. `/overlap tips` shows which addon wrote each line of the last such tooltip.
