@@ -6,7 +6,7 @@ ns.UI = UI
 
 local W, H = 860, 670
 local WHITE = "Interface\\Buttons\\WHITE8x8"
-local frame, content, scroll, infoFS, reloadBtn, helpBtn
+local frame, content, scroll, infoFS, reloadBtn, helpBtn, foldBtn
 local chips = {}
 local fsPool, texPool, btnPool = {}, {}, {}
 local nFs, nTex, nBtn = 0, 0, 0
@@ -89,7 +89,7 @@ local LEGEND = table.concat({
     "",
     "|cffffffffThe lines under an addon|r",
     "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
-    "    |cff5ad75aseen on nameplates / node tooltips / the map / on screen|r — what the addon was seen drawing or writing there, or a window, tab or button of it whose heading names the feature.",
+    "    |cff5ad75aseen on nameplates / node or item tooltips / the map / on screen|r — what the addon was seen drawing or writing there, or a window, tab or button of it whose heading names the feature.",
     "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
@@ -101,6 +101,8 @@ local LEGEND = table.concat({
     "    |cffffd200Choose…|r — another addon decides it for this one: open that one.",
     "    |cffff7373Disable|r — turn the whole addon off (after /reload).   Everything can be undone here.",
     "    |cffffd200Mute chat|r — on a conflict you keep on purpose: no chat messages about it, it stays listed here.",
+    "    |cffffd200Collapse all|r / |cffffd200Expand all|r — fold every card to its heading. A click on a heading "
+        .. "folds or unfolds that card alone.",
     "",
     "|cffa6a6a6Modules of one package (e.g. ControllerForever and ControllerForever_Bags) count as one addon.|r",
 }, "\n")
@@ -437,10 +439,13 @@ local function EntryParts(e, opts, cat)
     -- seen over units / on tooltips, not an action
     local onScreen = act and act.kind == "window" -- a window, tab or button of it was seen (Windows.lua)
     local plates = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map" or onScreen
-    local where = onScreen and "on screen" or cat.watch == "tips" and "on node tooltips"
+    local where = onScreen and "on screen" or cat.watch == "tips" and (cat.seenOn or "on node tooltips")
         or cat.watch == "map" and "on the map" or "on nameplates"
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
+    elseif e.offSince and e.stale then
+        parts[#parts + 1] = { text = ("|cff5ad75aturned off in its own options (found off %s)|r"):format(
+            Date(e.offSince)) }
     end
     if act and (act.auto or 0) > 0 and e.stale then
         parts[#parts + 1] = { text = (plates and "|cff8c8c8cseen %d× before that|r"
@@ -448,7 +453,9 @@ local function EntryParts(e, opts, cat)
     elseif act and (act.auto or 0) > 0 then
         local s = plates and ("|cff5ad75aseen " .. where .. " %d×|r"):format(act.auto)
             or ("|cff5ad75adid it on its own %d×|r"):format(act.auto)
-        if e.change then s = plates and "|cffff7070still shows it|r" or "|cffff7070still does it on its own|r" end
+        if e.change or e.offSince then
+            s = plates and "|cffff7070still shows it|r" or "|cffff7070still does it on its own|r"
+        end
         if (act.manual or 0) > 0 then
             s = s .. (" |cffa0a0a0(+%d× on your click)|r"):format(act.manual)
         end
@@ -510,9 +517,14 @@ local function EntryParts(e, opts, cat)
     return name, parts
 end
 
+-- the sign before a card's heading: click it (the heading) to fold or unfold the card
+local FOLD_ICON = { [true] = "|TInterface\\Buttons\\UI-PlusButton-Up:16:16|t", [false] = "|TInterface\\Buttons\\UI-MinusButton-Up:16:16|t" }
+
 -- One category: its heading, then one row per addon (rows can carry buttons). The window draws them as one card.
-local function CatBlock(r, opts)
+-- A card folded in the window (AddonOverlapDB.collapsed) keeps only its heading; `full` (Copy as text) shows it all.
+local function CatBlock(r, opts, full)
     local cat = r.cat
+    local folded = not full and ns.db.collapsed[cat.key] == true
     local label = r.status
     if label == "maybe" and cat.kind == "feature" then label = "similar" end
     local st = STATUS[label] or STATUS.none
@@ -553,7 +565,8 @@ local function CatBlock(r, opts)
         end }
     end
     local rows = { {
-        kind = "head", status = label, head = head, count = count,
+        kind = "head", status = label, head = FOLD_ICON[folded] .. " " .. head, count = count, catKey = cat.key,
+        folded = folded,
         clash = clash and ("|cffff7070" .. clash .. "|r\n|cff9a9a9a" .. clashWhen .. "|r"),
         mute = mute, muteNote = muteNote,
         text = head .. (count and ("  |cff8c8c8c(" .. count .. ")|r") or "")
@@ -596,6 +609,16 @@ local function CatBlock(r, opts)
         end
     end
     if not any then return nil end
+    if folded then
+        -- the heading alone, one line: how many addon rows it hides, the Mute chat button stays
+        local h, n = rows[1], 0
+        for _, row in ipairs(rows) do
+            if row.first then n = n + 1 end -- (one per package)
+        end
+        h.count = h.count or ("%d %s"):format(n, ns.Plural(n, "addon", "addons"))
+        h.clash, h.muteNote = nil, nil
+        return { h }
+    end
     for _, row in ipairs(rows) do
         if row.entry then
             local plain = {}
@@ -606,7 +629,8 @@ local function CatBlock(r, opts)
     return rows
 end
 
-function UI.BuildBlocks()
+-- `full`: every card unfolded (Copy as text)
+function UI.BuildBlocks(full)
     local opts = ns.db.opts
     local blocks = {}
     if opts.help then blocks[1] = { kind = "legend", text = LEGEND } end
@@ -623,7 +647,7 @@ function UI.BuildBlocks()
         for _, key in ipairs({ "auto", "feature" }) do
             for _, r in ipairs(res[key] or {}) do
                 if take(r, key) then
-                    local rows = CatBlock(r, opts)
+                    local rows = CatBlock(r, opts, full)
                     if rows then
                         for _, row in ipairs(rows) do blocks[#blocks + 1] = row end
                         shown = shown + 1
@@ -659,7 +683,7 @@ function UI.PlainText()
         out[#out + 1] = ("Addons: %d installed, %d enabled · Conflicts: %d · Possible: %d · Similar modules: %d")
             :format(s.installed, s.enabled, s.conflict, s.maybe, s.similar)
     end
-    for _, b in ipairs(UI.BuildBlocks()) do
+    for _, b in ipairs(UI.BuildBlocks(true)) do
         if b.kind == "section" or b.kind == "head" then
             out[#out + 1] = ""
             out[#out + 1] = ns.strip(b.text)
@@ -788,11 +812,32 @@ local function Create()
         if ns.db.opts.help and scroll then scroll:SetVerticalScroll(0) end
     end)
     helpBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
-    -- shown once something was turned off here: most changes need a reload
+    -- every card folded to its heading, or (when one is folded) all unfolded again
+    foldBtn = MakeButton(f, "Collapse all", 110, function()
+        local c = ns.db.collapsed
+        if UI.anyFolded then
+            wipe(c)
+        else
+            for _, cat in ipairs(ns.CATEGORIES) do c[cat.key] = true end
+        end
+        UI.Refresh()
+        if scroll then scroll:SetVerticalScroll(0) end
+    end)
+    foldBtn:SetPoint("LEFT", helpBtn, "RIGHT", 8, 0)
+    foldBtn:SetScript("OnEnter", function(self)
+        Tip(self, self:GetText(), "Fold every card to its heading line, or unfold them all again. A click on one "
+            .. "card's heading folds or unfolds only that card.")
+    end)
+    foldBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- always there; green once something was turned off here: most changes need a reload
     reloadBtn = MakeButton(f, "Reload UI", 110, function() ReloadUI() end)
-    reloadBtn:SetPoint("LEFT", helpBtn, "RIGHT", 20, 0)
-    reloadBtn:SetNormalFontObject(Font("BtnReload", 13, 0.4, 1, 0.4))
-    reloadBtn:Hide()
+    reloadBtn:SetPoint("LEFT", foldBtn, "RIGHT", 20, 0)
+    reloadBtn:SetScript("OnEnter", function(self)
+        Tip(self, "Reload UI", ns.session.reloadNeeded
+            and "You turned something off here: most changes take effect after a reload."
+            or "Reloads the interface (/reload).")
+    end)
+    reloadBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local clearBtn = MakeButton(f, "Clear history", 120, function() ConfirmClear() end)
     clearBtn:SetPoint("TOPRIGHT", -16, -98)
 
@@ -930,6 +975,30 @@ local function PlaceButton(act, right, top)
     btn:Show()
 end
 
+-- A card's heading is a button: a click folds the card to its heading, or unfolds it (AddonOverlapDB.collapsed).
+local foldPool, nFold = {}, 0
+local function FoldArea(catKey, top, w, h)
+    nFold = nFold + 1
+    local b = foldPool[nFold]
+    if not b then
+        b = CreateFrame("Button", nil, content)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.05)
+        b:SetScript("OnClick", function(self)
+            local c = ns.db.collapsed
+            c[self.catKey] = not c[self.catKey] or nil
+            UI.Refresh()
+        end)
+        foldPool[nFold] = b
+    end
+    b.catKey = catKey
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
+    b:SetSize(w, h)
+    b:Show()
+end
+
 local WHITE_RGB = { 1, 1, 1 }
 
 -- Code split where it can break: after each "." of a path and each ", " of a list. "= off" stays with its key.
@@ -1021,7 +1090,8 @@ local function PartLine(p, x, y, w)
 end
 
 function UI.Render(blocks)
-    nFs, nTex, nBtn = 0, 0, 0
+    nFs, nTex, nBtn, nFold = 0, 0, 0, 0
+    UI.anyFolded = false -- (the Collapse all / Expand all button)
     local width = content:GetWidth() - 2
     local y = 4
     local card -- the open card: { top, rgb }
@@ -1062,6 +1132,9 @@ function UI.Render(blocks)
             local h = NextFS("Head", PAD_X, y, width - PAD_X - PAD_R - right, b.head)
             NextFS("Small", width - PAD_R - right, y + 2, 110, b.count or "", "RIGHT")
             y = y + math.max(h, b.mute and ACT_H - 3 or 0)
+            -- the heading line folds and unfolds the card (not over the Mute chat button)
+            FoldArea(b.catKey, card.top, width - (b.mute and PAD_R + ACT_W + 4 or 0), y + 6 - card.top)
+            if b.folded then UI.anyFolded = true end
             if b.clash then
                 y = y + 4
                 y = y + NextFS("Detail", PAD_X, y, width - PAD_X - PAD_R, b.clash)
@@ -1110,15 +1183,18 @@ function UI.Render(blocks)
     for i = nFs + 1, #fsPool do fsPool[i]:Hide() end
     for i = nTex + 1, #texPool do texPool[i]:Hide() end
     for i = nBtn + 1, #btnPool do btnPool[i]:Hide() end
+    for i = nFold + 1, #foldPool do foldPool[i]:Hide() end
     content:SetHeight(y + 8)
 end
 
 function UI.UpdateSummary()
     if not infoFS then return end
     if reloadBtn then
-        if ns.session.reloadNeeded then reloadBtn:Show() else reloadBtn:Hide() end
+        reloadBtn:SetNormalFontObject(ns.session.reloadNeeded and Font("BtnReload", 13, 0.4, 1, 0.4)
+            or Font("Btn", 13, 1, 0.82, 0))
     end
     if helpBtn then helpBtn:SetText(ns.db.opts.help and "Hide help" or "Help") end
+    if foldBtn then foldBtn:SetText(UI.anyFolded and "Expand all" or "Collapse all") end
     local s = ns.summary
     for _, c in ipairs(chips) do
         local n = s and s[c.def.key]

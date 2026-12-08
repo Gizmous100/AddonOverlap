@@ -1,5 +1,31 @@
 # Addon Overlap
 
+## 1.5.1
+
+- **Fold the cards.** A click on a card's heading folds the card to that one line, with the number of addons, and another click unfolds it. **Collapse all** / **Expand all** at the top folds or unfolds every card. The window remembers which cards are folded. **Copy as text** still includes every row.
+- **A switch you turn off in the addon's own options counts.** At the next scan (opening the window, or **Scan again**) Addon Overlap sees the switch off, and what the addon showed before no longer counts, as after **Turn off**. The row says "turned off in its own options". If the addon shows the feature again, it counts again. Before, only **Turn off** in this window did that.
+- **QuestTrackerPro's quest objectives on the map have their switch.** Its objective dots can sit on RareScanner's rare mobs, on the map card "other icons". That card and the quest marks card now find its "Quest objectives on the map" switch. ("Rare quest mob alerts" is a different feature: an alert when such a mob is near.)
+- **Reload UI is always at the top of the window.** It turns green when something you turned off here needs a reload.
+- **New category: auction house scans when it opens**. GoldScout, Mastercraft, AuctionMaster and Auctionator can each scan the auction house by themselves when you open it. Two of them at one opening break each other's scan: the auction house runs one search at a time, and allows a full scan once every 15 minutes for all addons together. Addon Overlap flags them in two cases:
+  - two addons are seen scanning by themselves, in the first 15 seconds after the auction house opens. A scan you start later, with a click, doesn't count;
+  - their own "scan when it opens" switch is on. That switch gets a **Turn off**.
+- **Two trainer tabs in the spellbook are found.** What's Training? and OneForAll each add a "what can I learn" tab to the spellbook. Addon Overlap now flags them as a conflict:
+  - it also reads tooltips that an addon draws itself, such as What's Training?'s "What can I train?";
+  - a page that an addon lays over a game window counts as being in that window. What's Training?'s page, headed "Class Spells" when the spellbook is open on two pages, counts in the spellbook.
+- **New: what item tooltips repeat**, seven categories, 84 in all. Many addons write the same thing under an item. Addon Overlap now compares these lines:
+  - an auction price: Mastercraft, GoldScout, TradeSkillMaster, Auctionator, AuctionMaster, Cheap Upgrades;
+  - a vendor price, which the game already shows: TradeSkillMaster, Mastercraft, AuctionMaster. The game's own "Sell Price" line doesn't count, also when an addon such as MonraBagSystem draws it as text;
+  - what you paid: TradeSkillMaster Accounting, Mastercraft;
+  - how many you have, on which character: Syndicator, Altoholic, MonraBagSystem, Mastercraft, TradeSkillMaster;
+  - who makes it: Mastercraft, ItemTree;
+  - best in slot or the rank for your spec: OneForAll, GearQuest;
+  - an item kept from selling: EllesmereUIBags' protected items, ItemTree's Keep tag. Each addon keeps its own list, so an item kept in one can still be sold by the other's junk selling. This card has no **Turn off**: switching a protection off would leave the items it guards to be sold.
+
+  Addon Overlap flags them in two cases:
+  - two addons are seen writing a line of the same kind on the tooltip of the same item. `/overlap tips` shows those lines on the last item, by kind;
+  - their own switch for that line is on. That switch gets a **Turn off** where it is a plain on/off; for the others, the card says where it is.
+- **Two gear-upgrade tabs in the auction house are found.** Cheap Upgrades' "Upgrades" tab and the "Cheap Upgrades" view of OneForAll's OFA tab count as the same feature. A tab that Auctionator's or TradeSkillMaster's tab library makes for another addon now counts as that addon's.
+
 ## 1.5.0
 
 - **New: Mute chat on a conflict you keep.** Each CONFLICT card has a **Mute chat** button. After you click it, Addon Overlap stops writing about that conflict in chat and leaves it out of the summary at login. The window still lists it. If another addon starts doing the same thing, you get a message again. **Unmute chat** turns the messages back on.

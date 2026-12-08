@@ -262,8 +262,10 @@ local function Canonical(folder)
 end
 
 ------------------------------------------------------------------------------------------------ who called
+-- (Auctionator keeps LibAHTab in "Libs_ModernAH/", TradeSkillMaster in "EmbeddedLibs/": the tabs it makes in the
+-- auction house are not theirs)
 local LIBPATHS = { "^libs?[/\\]", "[/\\]libs?[/\\]", "^librar", "[/\\]librar", "^embeds?[/\\]", "^externals?[/\\]",
-    "^vendors?[/\\]", "^ace[%w]*%-3%.0", "^callbackhandler", "^libstub", "^lib[%w%-]*[/\\]" }
+    "^vendors?[/\\]", "^ace[%w]*%-3%.0", "^callbackhandler", "^libstub", "^lib[%w_%-]*[/\\]", "^embedded%w*[/\\]" }
 local function IsLibPath(rest)
     for i = 1, #LIBPATHS do
         if rest:find(LIBPATHS[i]) then return true end
@@ -405,6 +407,7 @@ end
 
 local trigTime, trigSerial = {}, {}
 local merchantOpen = false
+local OPENING = 15 -- s after a trigger that a cond = "opening" call counts (an auto scan starts 2-3 s after)
 local queue, pending = {}, false
 local consumed, bursts, acted = {}, {}, {}
 local lastCall = {}
@@ -544,6 +547,9 @@ function ns.InstallHooks()
                         local catKey, cond = cat.key, spec.cond
                         local ok = pcall(hooksecurefunc, tbl, key, function()
                             if cond == "merchant" and not merchantOpen then return end
+                            if cond == "opening" and not (trigTime[catKey] and GetTime() - trigTime[catKey] <= OPENING) then
+                                return
+                            end
                             pcall(OnApiCall, catKey, path)
                         end)
                         if ok then hooked[path] = catKey end
@@ -807,7 +813,9 @@ local function WalkSource(src)
                                         local where = PathText(fr.path, field and (k .. "." .. field) or k)
                                         local ref
                                         for j = 1, #cands do
-                                            if CtxOK(cands[j], fr.ctx) then
+                                            -- nonum: a number under that name is not the switch (TradeSkillMaster
+                                            -- keeps a version number next to each setting, by the same name)
+                                            if CtxOK(cands[j], fr.ctx) and not (cands[j].nonum and type(v) == "number") then
                                                 ref = ref or { label = src.label, keys = KeysOf(fr, k), field = field,
                                                     bool = field ~= nil or type(v) == "boolean" }
                                                 AddSetting(fr.owner or src.addon, cands[j].cat, where, vtxt, on, ref)
@@ -1438,8 +1446,22 @@ function ns.Analyze()
         for _, e in pairs(entries) do
             -- turned off here: what it did before that no longer counts (if it acts again, the switch didn't work)
             e.change = db.changes[e.a.name .. "|" .. cat.key]
+            -- turned off in the addon's own options: the scan finds its switch for this off. What it showed before
+            -- the scan first found it off no longer counts either (AddonOverlapDB.offSeen, dropped when the switch
+            -- is found on again)
+            local offKey = e.a.name .. "|" .. cat.key
+            if e.setOff and not e.setOn then
+                db.offSeen[offKey] = db.offSeen[offKey] or time()
+                e.offSince = db.offSeen[offKey]
+            elseif e.setOn then
+                db.offSeen[offKey] = nil
+            end
             local acted = e.action and (e.action.auto or 0) > 0
             if acted and e.change and (e.action.last or 0) <= e.change.when then
+                acted = false
+                e.stale = true
+            end
+            if acted and e.offSince and (e.action.last or 0) <= e.offSince then
                 acted = false
                 e.stale = true
             end
@@ -1506,7 +1528,9 @@ function ns.InitDB()
     local db = AddonOverlapDB
     db.seen = db.seen or {}
     db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when }
-    db.muted = db.muted or {} -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
+    db.muted = db.muted or {}
+    db.offSeen = db.offSeen or {} -- [addon|category] = when a scan first found its switch off in its own options -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
+    db.collapsed = db.collapsed or {} -- cards folded in the window to their heading: [category] = true
     db.opts = db.opts or {}
     if db.opts.onlyDup == nil then db.opts.onlyDup = true end
     if db.opts.weak == nil then db.opts.weak = false end
@@ -1518,6 +1542,12 @@ function ns.InitDB()
     if (tonumber(db.mapRev) or 0) < 2 then
         db.seen.mapIcons = nil
         db.mapRev = 2
+    end
+    -- a test build of 1.5.1 counted the game's own "Sell Price" line, drawn as text by MonraBagSystem, as one more
+    -- vendor price: those sightings go
+    if (tonumber(db.tipsRev) or 0) < 1 then
+        db.seen.vendorTips = nil
+        db.tipsRev = 1
     end
     ns.db = db
 end
@@ -1618,7 +1648,7 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap keys|r: watching your key presses on/off  ·  "
             .. "|cffffffff/overlap minimap|r: minimap button on/off  ·  "
             .. "|cffffffff/overlap plates|r: what each addon shows over your target  ·  "
-            .. "|cffffffff/overlap tips|r: who wrote each line of the last herb or ore tooltip  ·  "
+            .. "|cffffffff/overlap tips|r: who wrote what on the last herb or ore tooltip, and the prices on the last item  ·  "
             .. "|cffffffff/overlap windows|r: which open windows show a known feature  ·  "
             .. "|cffffffff/overlap map|r: which addon puts which icons on the open map or the minimap")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))

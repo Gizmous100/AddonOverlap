@@ -4,6 +4,11 @@
 -- AddDoubleLine, or SetText on a line it changed. Once the tooltip is up, one number (two digits or more) written by
 -- two addons is recorded like the nameplate marks (AddonOverlapDB.seen) and listed in the window.
 -- /overlap tips lists who wrote what on the last such tooltip.
+-- On an item's tooltip it looks only at lines of a few kinds (ITEM_LINES): an auction price ("Min Buyout", "GoldScout
+-- AH"), a vendor price, what you paid, how many you have, who makes it, best in slot, kept from selling. Two addons that
+-- each write a line of one kind there are recorded the same way, in that kind's category. Those are noted as the line
+-- is added: the tooltip of an item in the bags is filled again several times a second. /overlap tips also lists those
+-- lines on the last item tooltip that had one.
 local _, ns = ...
 
 local T = {}
@@ -14,40 +19,51 @@ local MAX_LINES = 40
 local RECOUNT = 300 -- the same node counts again after 5 minutes (or at once when more addons wrote on it)
 local CHECK_AT = { 0.25, 1.5 } -- seconds after the tooltip is up: a line can come late
 local tip = GameTooltip
-local countedTip = {} -- node name -> { n = addons counted, at = time }
+local countedTip = {} -- node name (or "item:" .. item name) -> { n = addons counted, at = time }
 local refills = 0 -- times the game filled the tooltip again while it was up
 
--- the tooltip on screen: { node = true when it is a thing in the world, data = the game's TooltipData,
--- by = { L3 = "Mastercraft", R3 = ... } who wrote each line's left / right text, changed = { L2 = true } }
+-- the tooltip on screen: { node = true when it is a thing in the world, item = true when it is an item,
+-- data = the game's TooltipData, by = { L3 = "Mastercraft", R3 = ... } who wrote each line's left / right text,
+-- changed = { L2 = true }, lines = { ahTips = { Mastercraft = "Auction house  12 30" } } on an item: each kind's line
+-- from each addon }
 local session
 local last -- what the last node tooltip showed, for /overlap tips
+local lastItem -- the last item with a known kind of line from an addon on its tooltip, for /overlap tips:
+-- { title, at, lines = { ahTips = { GoldScout = "GoldScout AH (1h ago)  11g 74s" } } }
 
 local function Plain(s)
     if type(s) ~= "string" or issecret(s) then return nil end
     return ns.strip(s)
 end
 
--- A thing in the world (a herb, a vein, a chest): not a unit, an item or an addon's own tooltip.
-local function IsNode()
+-- "node": a thing in the world (a herb, a vein, a chest); "item": an item; nil: a unit, a spell, an addon's own text.
+local function Kind()
+    local TYPE = Enum and Enum.TooltipDataType
     local ok, data = pcall(tip.GetTooltipData, tip)
     if ok and type(data) == "table" and not issecret(data.type) and data.type ~= nil then
-        local TYPE = Enum and Enum.TooltipDataType
-        return (TYPE and data.type == TYPE.Object) and true or false, data
+        if TYPE and data.type == TYPE.Object then return "node", data end
+        if TYPE and data.type == TYPE.Item then return "item", data end
+        return nil, data
     end
-    -- no tooltip data in this client: the game's own tooltip of what is under the mouse, not a unit
+    -- no tooltip data in this client: an item when the tooltip has one, else the game's own tooltip of what is under
+    -- the mouse, not a unit
+    local okI, _, link = pcall(tip.GetItem, tip)
+    if okI and type(link) == "string" and not issecret(link) then return "item", nil end
     local okO, owner = pcall(tip.GetOwner, tip)
-    if not okO or (owner ~= UIParent and owner ~= WorldFrame) then return false end
+    if not okO or (owner ~= UIParent and owner ~= WorldFrame) then return nil end
     local okU, unit = pcall(UnitExists, "mouseover")
-    if not okU or unit then return false end
-    return true, nil
+    if not okU or unit then return nil end
+    return "node", nil
 end
 
 -- The addon whose code wrote it, or nil: the game filling its tooltip (also when an addon asked it to), no addon.
+-- Code in a library folder that wrote the line counts as the addon that holds it, not as the addon further down that
+-- showed the tooltip (TradeSkillMaster writes its lines from TradeSkillMaster/LibTSMUI, called by a bag addon's button).
 -- Second value when nil: the nearest file on the stack ("SharedXML/Tooltip/TooltipDataRules.lua:20"), for /overlap tips.
 local function Writer()
     local stack = debugstack(2, 30, 0)
     if type(stack) ~= "string" then return nil end
-    local via
+    local via, inLib
     for line in stack:gmatch("[^\n]+") do
         if not via then
             local loc = line:match("([%w_%-%./!]+%.lua:%d+)")
@@ -56,18 +72,23 @@ local function Writer()
             end
         end
         local low = line:lower()
-        if low:find("tooltipdata", 1, true) or low:find("tooltipinfo", 1, true) then return nil, via end
+        if low:find("tooltipdata", 1, true) or low:find("tooltipinfo", 1, true) then
+            if inLib then return inLib end
+            return nil, via
+        end
         local who = ns.OwnerOfLocation(line)
-        if type(who) == "string" then return who end
+        if type(who) == "string" then return inLib or who end
+        if who == nil and not inLib then inLib = ns.CallerFromStack(line) end
     end
+    if inLib then return inLib end
     return nil, via
 end
 
 local function Session()
     if session then return session end
     if InCombatLockdown() or not ns.db or ns.db.opts.tips == false then return nil end
-    local node, data = IsNode()
-    session = { node = node, data = data, by = {}, changed = {}, via = {} }
+    local kind, data = Kind()
+    session = { node = kind == "node", item = kind == "item", data = data, by = {}, changed = {}, via = {} }
     return session
 end
 
@@ -135,6 +156,125 @@ function T.Check(s)
     ns.RecordSighting("nodeTips", bestOwners, byNum[best], title, key, "the tooltip of " .. title)
 end
 
+------------------------------------------------------------------------------------------------ item tooltips
+-- The kinds of lines addons write under an item, each with its category. A line is of a kind when its label (the left
+-- text) has one of `label`, or the whole line one of `text` (lowercase) or of `raw` (as written), and its label none
+-- of `nots`; `digit`: it must have a number. The first kind that fits counts.
+local ITEM_LINES = {
+    -- "Auction house 12g", "GoldScout AH (1h ago)", "Min Buyout", "Market value:", "Lowest AH price"
+    { cat = "ahTips", digit = true,
+      label = { "auction", "%f[%a]ah%f[%A]", "buyout", "market", "%f[%a]auc%f[%A]", "regional estimate" },
+      nots = { "disenchant", "vendor", "craft", "cost", "profit", "deposit", "milling", "prospect", "sell price",
+               "purchase", "paid", "bought" } },
+    -- "Vendor 1g 17s", "Vendor Sell Price" (the game writes its own "Sell Price" too). Not what a vendor asks for it.
+    -- The game's own "Sell Price: 1g 14s" is left out also when an addon draws it as text in its place (OnItemLine).
+    { cat = "vendorTips", digit = true, label = { "vendor", "sell price", "sells? for" },
+      nots = { "vendor buy", "buy price", "buy from" } },
+    -- "Purchased 1 (12g 50s ...)", "Last Purchased 2 Days ago", "Last paid 12g 50s each"
+    { cat = "paidTips", digit = true, label = { "purchase", "%f[%a]paid%f[%A]", "%f[%a]bought%f[%A]", "avg buy" },
+      nots = { "vendor" } },
+    -- "Inventory  Total: 1", "Gizmous  1 (Equipped: 1)", "Total owned: 1", "Equipped: 1", "Bags: 3"
+    { cat = "ownedTips", digit = true,
+      text = { "total owned", "^inventory", "total: ?%d", "equipped: ?%d", "%f[%a]bags?: ?%d", "%f[%a]bank: ?%d",
+               "%f[%a]mail: ?%d", "warbank: ?%d", "%f[%a]owned: ?%d" } },
+    -- "Crafted  Leatherworking", "Made by Leatherworking" (the game's "<Made by Name>" is not an addon's)
+    { cat = "craftTips", label = { "^crafted", "crafted by", "made by", "can craft", "craftable by" },
+      nots = { "cost", "profit", "price" } },
+    -- OneForAll "BiS · Pre Raid", "Beast Mastery Hunter  BiS", GearQuest "Marksmanship: Rank #6 for your level"
+    -- ("BiS" as written: "bis" is a word in German)
+    { cat = "rankTips", raw = { "%f[%a]BiS%f[%A]", "%f[%a]BIS%f[%A]" }, text = { "best in slot", "rank #%d" } },
+    -- an item kept from selling: EllesmereUIBags "Protected: never sold or destroyed", ItemTree's "Keep" tag
+    { cat = "protect",
+      label = { "never sold", "never sell", "won't be sold", "will not be sold", "%f[%a]protected%f[%A]", "^keep$" } },
+}
+
+local function Has(s, list, plain)
+    for i = 1, #(list or {}) do
+        if s:find(list[i], 1, plain) then return true end
+    end
+    return false
+end
+
+-- the kind of an item line, or nil
+local function KindOf(label, text)
+    local hasDigit = text:find("%d") ~= nil
+    local raw = text
+    label, text = label:match("^%s*(.-)%s*$"):lower(), text:lower() -- (an icon before a label leaves a space)
+    for _, k in ipairs(ITEM_LINES) do
+        if (hasDigit or not k.digit)
+            and ((k.label and Has(label, k.label)) or (k.text and Has(text, k.text)) or (k.raw and Has(raw, k.raw)))
+            and not Has(label, k.nots, true) then
+            return k.cat
+        end
+    end
+end
+T.KindOf = KindOf -- (tests)
+
+local function ItemTitle()
+    local ok, name = pcall(tip.GetItem, tip)
+    if ok and type(name) == "string" and not issecret(name) and name ~= "" then return name end
+    local first = _G.GameTooltipTextLeft1
+    return first and Plain(first:GetText()) or nil
+end
+
+-- The lines one fill of the tooltip got: two addons or more with a line of one kind, recorded (an item once in
+-- 5 minutes, again at once when more addons wrote on it than were counted).
+local function CheckItem(s)
+    if not s.title then return end
+    for cat, byWho in pairs(s.lines) do
+        local owners = {}
+        for o in pairs(byWho) do owners[#owners + 1] = o end
+        local d = #ns.DistinctAddons(owners)
+        if d >= 2 and ns.catByKey[cat] then
+            local now, key, ck = time(), "itip:" .. s.title, "item:" .. cat .. ":" .. s.title
+            local prev = countedTip[ck]
+            if not (prev and now - prev.at < RECOUNT and d <= prev.n) then
+                if prev and now - prev.at < RECOUNT then key = key .. "#" .. d end
+                countedTip[ck] = { n = d, at = now }
+                ns.RecordSighting(cat, owners, byWho, s.title, key, "the tooltip of " .. s.title)
+            end
+        end
+    end
+end
+
+-- One line added to an item's tooltip: a line of a known kind is noted with the addon that wrote it. The check waits
+-- a moment, until the other addons wrote theirs.
+-- the game's own label ("Sell Price"), lowercase: with or without a colon after it
+local GAME_SELL = (type(SELL_PRICE) == "string" and not issecret(SELL_PRICE) and SELL_PRICE or "Sell Price")
+    :gsub(":%s*$", ""):lower()
+local LAST_MERGE = 10 -- s: the fills of one item's tooltip in this time show together in /overlap tips
+
+local function OnItemLine(s, left, right)
+    local l, r = Plain(left), Plain(right)
+    if not l then return end
+    -- the game's sell price line, drawn as text by an addon instead of the game's coins (MonraBagSystem's
+    -- antiMoneyTaint): the game's line, not one more
+    if l:lower():sub(1, #GAME_SELL) == GAME_SELL then return end
+    local text = r and r ~= "" and (l .. "  " .. r) or l
+    local cat = KindOf(l, text)
+    if not cat then return end
+    local who = Writer()
+    if not who then return end
+    s.lines = s.lines or {}
+    local byWho = s.lines[cat] or {}
+    s.lines[cat] = byWho
+    if byWho[who] then return end
+    byWho[who] = text
+    s.title = s.title or ItemTitle()
+    -- /overlap tips: the lines of every fill of this item's tooltip (not every addon writes on every fill)
+    local now = time()
+    if not (lastItem and lastItem.title == s.title and now - lastItem.at <= LAST_MERGE) then
+        lastItem = { title = s.title, lines = {} }
+    end
+    lastItem.at = now
+    local seen = lastItem.lines[cat] or {}
+    lastItem.lines[cat] = seen
+    seen[who] = seen[who] or text
+    if s.checking then return end
+    s.checking = true
+    C_Timer.After(0.1, function() pcall(CheckItem, s) end)
+end
+
 local function Schedule(s)
     if s.scheduled then return end
     s.scheduled = true
@@ -172,10 +312,15 @@ local function HookLines(n)
     end
 end
 
-local function OnAdd(self)
+local function OnAdd(self, left, right)
     if self ~= tip then return end
     local s = Session()
-    if not s or not s.node then return end
+    if not s then return end
+    if s.item then
+        OnItemLine(s, left, right)
+        return
+    end
+    if not s.node then return end
     local n = self:NumLines()
     if type(n) ~= "number" or n < 1 or n > MAX_LINES then return end
     local who, via = Writer()
@@ -209,10 +354,35 @@ if tip and type(tip.AddLine) == "function" then
 end
 
 ------------------------------------------------------------------------------------------------ /overlap tips
+-- The lines of known kinds addons wrote on the last item tooltip that had one, kind by kind.
+local function InspectItem()
+    if not lastItem then return end
+    ns.Print(("the last item tooltip, |cffffffff%s|r: the lines addons wrote that Addon Overlap compares"):format(
+        lastItem.title or "?"))
+    for _, k in ipairs(ITEM_LINES) do
+        local byWho = lastItem.lines[k.cat]
+        if byWho then
+            local cat = ns.catByKey[k.cat]
+            local names = {}
+            for who in pairs(byWho) do names[#names + 1] = who end
+            table.sort(names)
+            local twice = #ns.DistinctAddons(names) >= 2
+            ns.Print(("  %s%s|r:"):format(twice and "|cffff5555" or "|cffffffff", cat and cat.name or k.cat))
+            for _, who in ipairs(names) do
+                ns.Print(("    |cffffd200%s|r: %s"):format(who, byWho[who]))
+            end
+        end
+    end
+end
+
 -- Who wrote each line of the last herb or ore tooltip: to check by eye what is counted.
 function T.Inspect()
+    InspectItem()
     if not last then
-        ns.Print("hover a herb or ore node first (out of combat), then type |cffffffff/overlap tips|r.")
+        if not lastItem then
+            ns.Print("hover a herb or ore node, or an item, first (out of combat), then type "
+                .. "|cffffffff/overlap tips|r.")
+        end
         return
     end
     ns.Print(("the last node tooltip, |cffffffff%s|r:"):format(last.title))

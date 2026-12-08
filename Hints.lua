@@ -33,6 +33,8 @@ ns.HINTS = {
         instanceTracker = { path = { "/ofa", "Interface", "Dungeon tracker" } },
         mapQuests = { path = { "/ofa", "World Map", "Quests", "Quest icons" } },
         mapGuild = { path = { "/ofa", "Guild", "World Map", "Guild members on the map" } },
+        upgrades = { page = true },
+        rankTips = { path = { "/ofa", "Tooltips", "Items", "BiS lists" } },
     },
     OpenMap = {
         mapGuild = { path = { "Settings", "AddOns", "OpenMap", "Guild members on the map" } },
@@ -53,6 +55,52 @@ ns.HINTS = {
         nodeTips = { path = { "/mc", "Settings", "Tooltip", "Other", "Gathering nodes: skill and what they give" } },
         -- (the world map's switch is on its General page)
         mapNodes = { path = { "/mc", "Settings", "Nodes", "Gathering nodes on the minimap" } },
+        ahScan = { path = { "/mc", "Settings", "Prices", "Scan by itself when I open the auction house and prices are old" } },
+        -- (Always / Shift / Off)
+        ahTips = { path = { "/mc", "Settings", "Tooltip", "Auction house price: Off" } },
+        vendorTips = { path = { "/mc", "Settings", "Tooltip", "What a vendor pays for it: Off" } },
+        paidTips = { path = { "/mc", "Settings", "Tooltip", "Your cost and break-even price: Off" } },
+        ownedTips = { path = { "/mc", "Settings", "Tooltip", "How many you have on your account: Off" } },
+        -- ("Crafted" is a row of this part, with the vendors and drops)
+        craftTips = { path = { "/mc", "Settings", "Tooltip", "Where to get it: vendors, drops, gathering: Off" } },
+    },
+    GoldScout = {
+        ahScan = { path = { "Settings", "AddOns", "GoldScout", "Auction house", "Scan automatically when the auction house opens" } },
+        ahTips = { path = { "Settings", "AddOns", "GoldScout", "Auction house", "Show GoldScout prices on item tooltips" } },
+    },
+    AuctionMaster = {
+        ahScan = { path = { "Settings", "AddOns", "AuctionMaster", "Full scan", "Scan when the auction house opens" } },
+        ahTips = { path = { "Settings", "AddOns", "AuctionMaster", "Tooltip", "Market data in item tooltips: Off" } },
+    },
+    Auctionator = {
+        ahScan = { path = { "Settings", "AddOns", "Auctionator", "Basic Options", "Run autoscan when Auction House is opened." } },
+        ahTips = { path = { "Settings", "AddOns", "Auctionator", "Tooltips", "Show auction house value of items in tooltips" } },
+    },
+    TradeSkillMaster = {
+        ahTips = { path = { "/tsm", "Settings", "Tooltip Settings", "AuctionDB", "Min buyout" } },
+        vendorTips = { path = { "/tsm", "Settings", "Tooltip Settings", "Values", "Vendor sell price" } },
+        paidTips = { path = { "/tsm", "Settings", "Tooltip Settings", "Accounting", "Purchase information" } },
+        ownedTips = { path = { "/tsm", "Settings", "Tooltip Settings", "Inventory", "Full inventory" } },
+    },
+    EllesmereUIBags = {
+        -- (off, the list is kept but nothing reads it: what you protected there can be sold)
+        protect = { path = { "/eui", "Bags", "Bag Top Bar Icons", "Protect Icon" } },
+    },
+    MonraBagSystem = {
+        ownedTips = { path = { "/mbs", "Settings", "Bank & Snapshot", "Show equipped, mail & guild counts" } },
+    },
+    Altoholic = {
+        ownedTips = { path = { "Settings", "AddOns", "Altoholic", "Tooltip", "Show item count per character" } },
+    },
+    ItemTree = {
+        -- (it also turns off the recipes that use the item)
+        craftTips = { path = { "/itemtree", "Options", "Tooltip display", "Show profession lines" } },
+    },
+    GearQuestForever = {
+        rankTips = { path = { "/gq", "Tooltips", "Item tooltips" } },
+    },
+    CheapUpgrades = {
+        upgrades = { path = { "Settings", "AddOns", "Cheap Upgrades", "Auction house", "Upgrades tab" } },
     },
     SkillUpForever = {
         nodeTips = { path = { "Settings", "AddOns", "Skill Up Forever", "Tooltips and sorting",
@@ -66,6 +114,9 @@ ns.HINTS = {
     },
     QuestTrackerPro = {
         questPlates = { path = { "/qtp", "Map and minimap", "Quest icons on nameplates" } },
+        -- (its objective dots: the spawn points of the mobs a quest needs)
+        mapIcons = { path = { "/qtp", "Map and minimap", "Quest objectives on the map" } },
+        mapQuests = { path = { "/qtp", "Map and minimap", "Quest objectives on the map" } },
     },
     WhatsTraining = {
         trainerInfo = { none = "its tab in the spellbook is the addon itself" },

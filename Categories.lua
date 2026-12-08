@@ -3,6 +3,8 @@
 -- kind     "auto"    = an automatic action (sell, repair, accept...), "feature" = a similar module / window.
 -- apis     API calls that perform the action. Each entry lists alternatives: the first one that exists is hooked.
 --          cond = "merchant": counts only while a merchant window is open.
+--          cond = "opening": counts only in the first seconds after one of the `triggers` (a scan that starts by itself
+--          when a window opens; what you start later is left alone).
 -- triggers events that open the moment for the action (a window shows). A call counts as yours (manual) only
 --          if a click / key / pad press happened after that event and right before the call.
 -- hints    events whose listeners are shown as a weak hint.
@@ -10,16 +12,22 @@
 --          { p = pattern, no = pattern the key must not match, ctx = {...} the parent path must contain one of,
 --            nctx = {...} the parent path must contain none of }. The parent path starts with the settings'
 --          own name ("questiedbprofile/...", "azerothtaxidb"), so a bare "autoAccept" can be told apart.
+--          loud = true: counts even when its name sounds like it only tunes a feature ("tooltip"); nonum = true: a
+--          number under that name is not the switch.
 -- kw       patterns for the addon's name / title / notes (lowercase).
 -- nm       patterns for the addon's name or title alone (lowercase, "$" = its end): "EllesmereUIBags" -> "bags".
 -- nkw      patterns that, found in the name / title / notes, rule a kw or nm match out ("threat meter" for meters).
 -- weakSv   true: a setting found on only says where the switch is; a conflict needs the addons seen doing it.
 -- win      patterns for a heading in an addon's window, or the title of its button's tooltip (lowercase, the whole
 --          text, at most 60 letters): seen on screen, it counts as the addon showing it (Windows.lua).
+--          { pattern, where = "the spellbook" }: only in (or hung over) that game window, for a heading that names
+--          the feature only there ("Class Spells"). There a text in small print counts too (a tab, a list's button).
 local _, ns = ...
 
 local NOT_QUEST = { "invit", "group", "party", "summon", "resurrect", "duel", "guild", "trade", "friend", "lfg", "queue" }
 local NOT_TEXT = { "chat", "edit", "search", "whisp", "name", "input", "box", "macro", "text" }
+-- the settings of auction and price addons (an "autoScan" elsewhere can be a rare mob scanner's)
+local AUCTION_CTX = { "auction", "goldscout", "mastercraft", "tradeskillmaster", "tsm", "price" }
 
 ns.CATEGORIES = {
     ---------------------------------------------------------------- automatic actions
@@ -189,6 +197,20 @@ ns.CATEGORIES = {
         kw = { "restocks?", "auto[%s%-]?buy", "buys? %a* ?ammo", "buys? %a* ?reagents?", "reagent restock" },
     },
     {
+        -- The browse list holds one search at a time and a full scan (ReplicateItems) is allowed once every 15 minutes
+        -- for all addons together: two addons that scan when the auction house opens break each other's scan (and
+        -- your own search). Only the first seconds after it opens count (cond "opening"): a scan or a search you
+        -- start later is yours. The paging after the first query (RequestMoreBrowseResults) isn't hooked.
+        key = "ahScan", kind = "auto", name = "Auto-scan the auction house (when it opens)",
+        apis = { { "C_AuctionHouse.ReplicateItems", "QueryAuctionItems", cond = "opening" },
+                 { "C_AuctionHouse.SendBrowseQuery", cond = "opening" } },
+        triggers = { "AUCTION_HOUSE_SHOW" }, hints = {},
+        sv = { { p = "autoscan%d*$", ctx = AUCTION_CTX }, { p = "^scanonopen", ctx = AUCTION_CTX }, "^autoscanah",
+               "^ahautoscan", "^autoahscan", "^scanahonopen" },
+        kw = { "auto[%s%-]?scans? %a* ?auction", "scans? %a* ?auction house automatically",
+               "automatically scans? %a* ?auction" },
+    },
+    {
         key = "dismount", kind = "auto", name = "Auto-dismount",
         apis = { { "Dismount" } },
         triggers = {}, hints = {},
@@ -256,7 +278,8 @@ ns.CATEGORIES = {
     { key = "mapQuests", kind = "feature", name = "Quest marks on the map (givers, turn-ins, objectives)", watch = "map",
       weakSv = true,
       sv = { { p = "^enablemapicons$", ctx = { "questie" } }, { p = "^enableminimapicons$", ctx = { "questie" } },
-             { p = "^mapquests$", ctx = { "oneforall" } } } },
+             { p = "^mapquests$", ctx = { "oneforall" } }, { p = "^objectivemap$", ctx = { "questtrackerpro" } },
+             { p = "^questgivers$", ctx = { "questtrackerpro" } } } },
     { key = "mapNodes", kind = "feature", name = "Herbs and ore on the map (world map, minimap)", watch = "map",
       weakSv = true,
       sv = { { p = "^showworldmap$", ctx = { "gathermate" } }, { p = "^showminimap$", ctx = { "gathermate" } },
@@ -268,7 +291,10 @@ ns.CATEGORIES = {
       watch = "map", weakSv = true,
       sv = { { p = "^guildmap$", ctx = { "oneforall" } }, { p = "^guild$", ctx = { "openmap" } },
              { p = "^friends$", ctx = { "openmap" } } } },
-    { key = "mapIcons", kind = "feature", name = "Same spot marked twice on the map (other icons)", watch = "map" },
+    -- QuestTrackerPro's objective dots are its own files, so they can't be told for quest marks: they land here when
+    -- they sit on another addon's icon of its own (RareScanner's rare on a mob the quest needs)
+    { key = "mapIcons", kind = "feature", name = "Same spot marked twice on the map (other icons)", watch = "map",
+      weakSv = true, sv = { { p = "^objectivemap$", ctx = { "questtrackerpro" } } } },
     -- watch = "tips": Tooltips.lua reads the tooltips of herbs and ore and records the addons that write the same
     -- number there (EllesmereUI gatherSkill, SkillUpForever gatherTooltip, Mastercraft tipNodes)
     { key = "nodeTips", kind = "feature", name = "Skill on herb and ore tooltips (Mining 245)", watch = "tips",
@@ -277,6 +303,51 @@ ns.CATEGORIES = {
              { p = "^nodetooltips?$", loud = true }, { p = "^tooltipnodes?$", loud = true },
              { p = "^tooltips?$", ctx = { "gather" }, nctx = { "minimap", "launcher", "broker", "ldb" }, loud = true } },
       kw = { "gathering skill in tooltips", "skill on %a* ?node tooltips", "skill a node needs", "node tooltips?" } },
+    -- Tooltips.lua also reads item tooltips: two addons that each write a line of the same kind there (ITEM_LINES).
+    -- seenOn: where its rows say it was seen.
+    -- an auction price: Mastercraft "Auction house", GoldScout "GoldScout AH", TradeSkillMaster "Min Buyout",
+    -- Auctionator "Auction", AuctionMaster "Market value", Cheap Upgrades "Lowest AH price"
+    { key = "ahTips", kind = "feature", name = "Auction price on item tooltips", watch = "tips",
+      seenOn = "on item tooltips",
+      sv = { { p = "^tipprice$", ctx = { "mastercraft" } }, { p = "^tooltip$", ctx = { "goldscout" }, loud = true },
+             { p = "^auctiontooltips?$", loud = true }, { p = "^markettooltip$", ctx = { "auctionmaster" }, loud = true },
+             { p = "^minbuyout$", ctx = { "moduletooltips" } }, { p = "^marketvalue$", ctx = { "moduletooltips" } },
+             { p = "^tooltipprice$", ctx = { "cheapupgrades" }, loud = true } },
+      kw = { "auction %a* ?prices? %a* ?tooltips?", "auction house values? %a* ?tooltips?", "auction data in tooltips?" } },
+    -- what a vendor pays (the game shows it too, as "Sell Price"): TradeSkillMaster "Vendor Sell Price", Mastercraft
+    -- "Vendor", AuctionMaster "Vendor:"
+    { key = "vendorTips", kind = "feature", name = "Vendor price on item tooltips", watch = "tips",
+      seenOn = "on item tooltips",
+      sv = { { p = "vendorselltooltip$", ctx = { "tradeskillmaster" }, loud = true, nonum = true },
+             { p = "^tipvendor$", ctx = { "mastercraft" } } } },
+    -- what you paid for it: TradeSkillMaster Accounting "Purchased", Mastercraft "Last paid"
+    { key = "paidTips", kind = "feature", name = "What you paid, on item tooltips", watch = "tips",
+      seenOn = "on item tooltips",
+      sv = { { p = "^purchase$", ctx = { "moduletooltips" } }, { p = "^tipcost$", ctx = { "mastercraft" } } } },
+    -- how many you have, on which character: Syndicator "Inventory  Total: 1", Altoholic "Total owned: 1",
+    -- MonraBagSystem "Equipped: 1", Mastercraft, TradeSkillMaster's inventory lines
+    { key = "ownedTips", kind = "feature", name = "How many you have, on item tooltips (bags, alts)", watch = "tips",
+      seenOn = "on item tooltips",
+      sv = { { p = "^showinventorytooltips$", ctx = { "syndicator" }, loud = true },
+             { p = "^showitemcount$", ctx = { "altoholic" }, loud = true }, { p = "^ownedtooltip$", ctx = { "mastercraft" }, loud = true },
+             { p = "inventorytooltipformat$", ctx = { "tradeskillmaster" }, loud = true, nonum = true },
+             { p = "^tooltipextracounts$", ctx = { "monrabagsystem" }, loud = true } },
+      kw = { "item counts? %a* ?tooltips?", "inventory tooltips?" } },
+    -- who makes it: Mastercraft "Crafted  Leatherworking", ItemTree "Made by Leatherworking" (the game's own
+    -- "<Made by Name>" on a crafted item is not counted). Their switches also turn other lines off: hints only.
+    { key = "craftTips", kind = "feature", name = "Who makes it, on item tooltips (profession)", watch = "tips",
+      seenOn = "on item tooltips" },
+    -- how good it is for your specs: OneForAll "BiS · Pre Raid", GearQuest "Rank #6 for your level"
+    { key = "rankTips", kind = "feature", name = "Best in slot / spec rank on item tooltips", watch = "tips",
+      seenOn = "on item tooltips",
+      sv = { { p = "^bistip$", ctx = { "oneforall" } } } },
+    -- items kept from selling, each addon with a list of its own: EllesmereUIBags "Protected: never sold or destroyed"
+    -- (Ctrl-right-click), ItemTree's "Keep" tag (it sells what it tags "sell"; a tag can be set by hand). Seen when
+    -- both mark one item. An item kept in one list can still be sold by the other addon's junk selling. No Turn off:
+    -- switching a protection off would leave the items it guards to be sold; hints say where it is.
+    { key = "protect", kind = "feature", name = "Items kept from selling (protect, keep tags)", watch = "tips",
+      seenOn = "on item tooltips",
+      kw = { "never sell", "item protection", "protected items" } },
     { key = "dialog", kind = "feature", name = "NPC dialogue (dialogue window / keys)",
       kw = { "dialogue ui", "dialogue box", "dialog box", "talk window", "talk ?box", "talking head", "quest dialogue %a* ?window", "replaces? %a* ?quest dialogue",
              "npc dialogue", "immersion", "dialog ?key", "hit a key", "press a key" } },
@@ -327,9 +398,12 @@ ns.CATEGORIES = {
       kw = { "instance lockouts?", "instance tracker", "instances? per hour", "dungeon tracker", "run tracker",
              "dungeon runs?" },
       win = { "^dungeon tracker", "^instance tracker", "^nova instance tracker" } },
+    -- win: a tab or page in the auction house that lists upgrades to buy (Cheap Upgrades' "Upgrades" tab, the
+    -- "Cheap Upgrades" view of OneForAll's OFA tab)
     { key = "upgrades", kind = "feature", name = "Gear upgrades (compare, arrows)",
       kw = { "gear upgrades?", "find upgrades", "compare items", "upgrade tags", "marks upgrades", "upgrade arrows?",
-             "item upgrades?", "best[%s%-]in[%s%-]slot", "best upgrades" } },
+             "item upgrades?", "best[%s%-]in[%s%-]slot", "best upgrades" },
+      win = { { "^%a* ?upgrades$", where = "the auction house" } } },
     { key = "professions", kind = "feature", name = "Profession leveling / recipes",
       kw = { "to level %a* ?professions?", "levell?ing %a* ?professions?", "skill[%s%-]?ups?",
              "professions? window", "profession leveling" } },
@@ -389,7 +463,9 @@ ns.CATEGORIES = {
     { key = "trainerInfo", kind = "feature", name = "Trainer: what you can learn",
       kw = { "class[%s%-]trainer", "your trainer", "what'?s training", "available at your", "you can learn at" },
       win = { "^what'?s training%??$", "^what can i train%??$", "^what can i learn", "^class trainer %- ",
-              "^trainer: next spells$", "^spells to learn$" } },
+              "^trainer: next spells$", "^spells to learn$",
+              -- What's Training? in the two-page spellbook
+              { "^class spells$", where = "the spellbook" }, { "^more class spells$", where = "the spellbook" } } },
     { key = "hunterPets", kind = "feature", name = "Hunter pets (abilities, taming)",
       kw = { "pet skills?", "pet abilities", "hunter pets?", "tamed pets?", "pet ?skill" },
       win = { "^hunter pets$" } },

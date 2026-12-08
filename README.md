@@ -23,16 +23,17 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 76 categories:
+Addon Overlap checks 84 categories:
 
-- **Automatic actions (26).** Things addons do on their own:
+- **Automatic actions (27).** Things addons do on their own:
   - selling grey items, repairing gear;
   - accepting and turning in quests, gossip options;
   - group invites, summons, resurrection, role checks;
   - loot, loot rolls, bind confirmations;
   - duels and guild invites, cinematics;
+  - scanning the auction house when it opens;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (50).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
+- **Similar modules and windows (57).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling), gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -53,9 +54,11 @@ Each hit carries its evidence, strongest first:
 
 **Herb and ore tooltips.** It notes which addon wrote each line of a gathering node's tooltip. When two addons write the same number there, such as the skill the node needs ("Requires 245", "Mining 245"), it flags them.
 
+**Item tooltips.** On an item's tooltip it looks for a few kinds of lines: an auction price ("Min Buyout", "GoldScout AH"), a vendor price, what you paid ("Last paid", "Purchased"), how many you have ("Total owned", "Equipped: 1"), who makes it ("Crafted", "Made by"), best in slot ("BiS", "Rank #6") and items kept from selling ("Protected: never sold", ItemTree's "Keep"). When two addons each write a line of the same kind on the same item, it flags them.
+
 **The map.** While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.
 
-**Windows, tabs and buttons.** It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it. Two addons seen with the same kind of window, or two tabs for the same thing on the spellbook, are flagged.
+**Windows, tabs and buttons.** It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips, including tooltips an addon draws itself. A page that an addon lays over a game window, such as the spellbook, counts as being in that window. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it. Two addons seen with the same kind of window, or two tabs for the same thing on the spellbook or in the auction house, are flagged.
 
 ## Fixing it
 
@@ -63,8 +66,11 @@ Each addon row has buttons:
 
 - **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. **Undo** turns it back on.
 - When there is no Turn off (the setting is still at its default, so it isn't saved, or the addon has no switch for it), the row names the other addon's own option, for example `/ofa > Tooltips > Items > "Skill needed on herbs and ore"`, and an **Options** button opens that addon's options. A row says so when an addon has no switch at all and only Disable stops it.
+- A feature you turn off in the addon's own options counts as off at the next scan (opening the window, or **Scan again**), when Addon Overlap knows that switch. What the addon showed before no longer counts, as after **Turn off**. If the addon shows it again, it counts again.
 - **Options** / **Choose…** appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.
 - **Disable** turns the whole addon off, for this character or for all of them, and lists the addons that need it. **Enable again** undoes it.
+
+To shorten the list, click a card's heading: the card folds to that one line, and another click unfolds it. **Collapse all** folds every card at once, and **Expand all** unfolds them again. The window remembers which cards are folded. **Copy as text** always includes every row.
 
 To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap then stops writing about it in chat, including the summary at login, but the window still lists it. If another addon starts doing the same thing, you get a message again. **Unmute chat** turns the messages back on. To turn off all chat messages, use `/overlap quiet`.
 
@@ -75,7 +81,7 @@ To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap th
 | `/overlap` or `/ovl` | open or close the window |
 | `/overlap scan` | scan the addons again |
 | `/overlap plates` | which addon draws what over your target |
-| `/overlap tips` | which addon wrote each line of the last herb or ore tooltip |
+| `/overlap tips` | which addon wrote each line of the last herb or ore tooltip, and the lines it compares on the last item tooltip |
 | `/overlap windows` | which open windows show a feature it knows by its heading |
 | `/overlap map` | which addon puts which icons on the open world map (or the minimap), and the spots two of them share |
 | `/overlap quiet` | chat messages on or off |
@@ -92,7 +98,7 @@ To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap th
 
 ## Reporting a problem
 
-Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open.
+Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node or the item; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open.
 
 ## Files
 
@@ -102,7 +108,7 @@ Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and pas
 | `Core.lua` | hooks, the settings scan, grouping of packages, analysis, Turn off / Disable, slash commands |
 | `UI.lua` | the main window, confirm dialogs, Copy as text |
 | `Plates.lua` | the nameplate check and `/overlap plates` |
-| `Tooltips.lua` | the herb and ore tooltip check and `/overlap tips` |
+| `Tooltips.lua` | the herb and ore tooltip check, the repeated lines on item tooltips, and `/overlap tips` |
 | `Windows.lua` | window headings and button tooltips, and `/overlap windows` |
 | `Map.lua` | icons on the world map and the minimap, and `/overlap map` |
 | `Hints.lua` | where other addons keep their own switch for a feature, named as their options name it |

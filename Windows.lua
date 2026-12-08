@@ -1,8 +1,10 @@
 -- Addon Overlap: windows, tabs and buttons that do the same job (two "what can I learn" tabs on the spellbook, two
 -- dungeon journals). An addon's window on screen is read for a heading that names a known feature (Categories.lua
 -- `win`: "Class trainer - Hunter", "Dungeon Journal", "Library Books"), and so is the title of the tooltip of an
--- addon's button or tab ("Trainer: next spells"). A match counts as that addon seen showing the feature, like the
--- nameplate marks (AddonOverlapDB.seen, kind "window"), and is listed in the window.
+-- addon's button or tab ("Trainer: next spells"), in the game's tooltip or in one the addon made for itself. A match
+-- counts as that addon seen showing the feature, like the nameplate marks (AddonOverlapDB.seen, kind "window"), and is
+-- listed in the window. An addon's window made on UIParent but anchored to a game window (What's Training?'s page over
+-- the spellbook) counts as in that game window.
 -- Windows are read when they open (a look every 2 s out of combat) and again after a click inside them (another tab).
 -- /overlap windows lists what the open windows show.
 local _, ns = ...
@@ -60,25 +62,54 @@ local function GameWindows()
     return map
 end
 
+-- the game window a frame or texture is part of ("the spellbook"); nil for none
+local function InGame(f, games)
+    for _ = 1, 12 do
+        if type(f) ~= "table" or f == UIParent then return nil end
+        if games[f] then return games[f] end
+        f = Safe(f, "GetParent")
+    end
+end
+
+-- the game window a frame is in, or hangs over: made on UIParent but anchored to a game window or a part of it
+-- (What's Training?'s page sits on the spellbook, its tab next to the spellbook's tabs)
+local function PlaceOf(f, games)
+    local where = InGame(f, games)
+    if where then return where end
+    local n = Safe(f, "GetNumPoints")
+    for i = 1, type(n) == "number" and math.min(n, 4) or 0 do
+        local _, rel = Safe(f, "GetPoint", i)
+        where = InGame(rel, games)
+        if where then return where end
+    end
+end
+
 ------------------------------------------------------------------------------------------------ what it says
 local patterns
 local function Patterns()
     if patterns then return patterns end
     patterns = {}
     for _, cat in ipairs(ns.CATEGORIES) do
-        for _, p in ipairs(cat.win or {}) do patterns[#patterns + 1] = { cat = cat, p = p } end
+        for _, p in ipairs(cat.win or {}) do
+            if type(p) == "table" then
+                patterns[#patterns + 1] = { cat = cat, p = p[1], where = p.where }
+            else
+                patterns[#patterns + 1] = { cat = cat, p = p }
+            end
+        end
     end
     return patterns
 end
 
--- "Class trainer - Hunter" -> the category it names, and the text as shown
-local function Match(text)
+-- "Class trainer - Hunter" -> the category it names, the text as shown, and true when the pattern counts only in
+-- that game window. `where`: the game window the text is in or hangs over ("the spellbook").
+local function Match(text, where)
     if type(text) ~= "string" or issecret(text) or #text > 300 then return nil end
     local plain = ns.strip(text):gsub("\226\128\153", "'"):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
     if #plain < 4 or #plain > MAX_TEXT then return nil end
     local low = plain:lower()
     for _, w in ipairs(Patterns()) do
-        if low:find(w.p) then return w.cat, plain end
+        if (not w.where or w.where == where) and low:find(w.p) then return w.cat, plain, w.where ~= nil end
     end
 end
 W.Match = Match -- (tests)
@@ -102,11 +133,14 @@ local function ByName(name)
     end
 end
 
--- the addon that made a frame; nil for the game's own, this addon's, or one that can't be told
+-- the addon that made a frame; nil for the game's own, this addon's, or one that can't be told. A tab LibAHTab made
+-- in the auction house belongs to the addon whose page it opens (frameRef).
 local function Owner(f)
     local c = ownerOf[f]
     if c == nil then
-        c = ns.MadeBy and ns.MadeBy(f)
+        local page = type(f) == "table" and rawget(f, "frameRef")
+        if type(page) == "table" and page ~= f then c = Owner(page) or nil end
+        if c == nil then c = ns.MadeBy and ns.MadeBy(f) end
         if c == nil then
             local name = Safe(f, "GetName")
             if type(name) == "string" then c = ByName(name) end
@@ -118,8 +152,9 @@ local function Owner(f)
 end
 
 ------------------------------------------------------------------------------------------------ reading
--- What a window shows: found[catKey] = { cat = ..., text = "Class trainer - Hunter" }
-local function Read(f, found)
+-- What a window shows: found[catKey] = { cat = ..., text = "Class trainer - Hunter" }. `where`: the game window it is
+-- in or hangs over.
+local function Read(f, found, where)
     local queue, head, tail, n = { f }, 1, 1, 0
     while head <= tail and n < MAX_NODES do
         local fr = queue[head]
@@ -129,10 +164,13 @@ local function Read(f, found)
         for _, r in ipairs(List(fr, "GetRegions")) do
             n = n + 1
             if Safe(r, "GetObjectType") == "FontString" and Safe(r, "IsVisible") then
-                local cat, text = Match(Safe(r, "GetText"))
+                local cat, text, scoped = Match((Safe(r, "GetText")), where)
                 if cat and not found[cat.key] then
+                    -- small print counts for a text that names the feature only in this game window (a tab)
                     local _, size = Safe(r, "GetFont")
-                    if type(size) ~= "number" or size >= MIN_FONT then found[cat.key] = { cat = cat, text = text } end
+                    if scoped or type(size) ~= "number" or size >= MIN_FONT then
+                        found[cat.key] = { cat = cat, text = text }
+                    end
                 end
             end
         end
@@ -226,7 +264,7 @@ local function Targets(again, all)
                 else
                     local w, h = Safe(f, "GetSize")
                     local owner = type(w) == "number" and type(h) == "number" and w >= MIN_W and h >= MIN_H and Owner(f)
-                    if owner then out[#out + 1] = { f = f, owner = owner } end
+                    if owner then out[#out + 1] = { f = f, owner = owner, where = PlaceOf(f, games) } end
                 end
             end
         end
@@ -238,7 +276,7 @@ end
 function W.Look(again)
     if InCombatLockdown() or not ns.db or not ns.inventory then return end
     for _, t in ipairs(Targets(again)) do
-        for _, v in pairs(Read(t.f, {})) do
+        for _, v in pairs(Read(t.f, {}, t.where)) do
             Note(v.cat, t.owner, Sample(t.where, v.text))
         end
     end
@@ -271,28 +309,40 @@ local function Tick()
     C_Timer.After(TICK, Tick)
 end
 
--- The tooltip of an addon's button or tab: its title names a feature ("Trainer: next spells").
+-- A tooltip's title: its first line. A named tooltip has it as <name>TextLeft1; an unnamed one as its first text.
+local function TipTitle(tip)
+    local name = Safe(tip, "GetName")
+    local fs = type(name) == "string" and _G[name .. "TextLeft1"]
+    if type(fs) == "table" then return (Safe(fs, "GetText")) end
+    for _, r in ipairs(List(tip, "GetRegions")) do
+        if Safe(r, "GetObjectType") == "FontString" then
+            local s = Safe(r, "GetText")
+            if type(s) == "string" and s ~= "" then return s end
+        end
+    end
+end
+
+-- The tooltip of an addon's button or tab: its title names a feature ("Trainer: next spells"). The game's tooltip,
+-- or one an addon made for itself (What's Training?'s "What can I train?" on its spellbook tab).
 local lastTip
+local recent = setmetatable({}, { __mode = "k" }) -- tooltip -> what it showed last: one shown again and again is read once
 local function OnTip(tip)
     if InCombatLockdown() or not ns.db then return end
-    local cat, text = Match(Safe(_G.GameTooltipTextLeft1, "GetText"))
-    if not cat then return end
+    local text = TipTitle(tip)
+    if type(text) ~= "string" then return end
     local owner = Safe(tip, "GetOwner")
     if type(owner) ~= "table" or owner == UIParent or owner == WorldFrame then return end
+    local last, now = recent[tip], GetTime()
+    if last and last.owner == owner and last.text == text and now - last.t < 5 then return end
+    recent[tip] = { owner = owner, text = text, t = now }
+    local where = PlaceOf(owner, GameWindows())
+    local cat, shown = Match(text, where)
+    if not cat then return end
     -- the addon that made the button, else the addon whose code shows the tooltip (a tab of the game's own kind)
     local who = Owner(owner) or ns.CallerFromStack(debugstack(2, 20, 0) or "")
     if not who then return end
-    local games, where, f = GameWindows(), nil, owner
-    for _ = 1, 12 do
-        if type(f) ~= "table" or f == UIParent then break end
-        if games[f] then
-            where = games[f]
-            break
-        end
-        f = Safe(f, "GetParent")
-    end
-    lastTip = { who = who, text = text, cat = cat, where = where }
-    Note(cat, who, ('button%s: "%s"'):format(where and (" in " .. where) or "", text))
+    lastTip = { who = who, text = shown, cat = cat, where = where }
+    Note(cat, who, ('button%s: "%s"'):format(where and (" in " .. where) or "", shown))
 end
 
 do
@@ -309,6 +359,15 @@ do
     if GameTooltip and GameTooltip.HookScript then
         GameTooltip:HookScript("OnShow", function(self) pcall(OnTip, self) end)
     end
+    -- the tooltips addons make for themselves share one table of methods with the game's: hook Show there.
+    -- (GameTooltip itself is read by its OnShow above, which also sees it shown by the game's own code.)
+    local mt = GameTooltip and getmetatable(GameTooltip)
+    local methods = mt and mt.__index
+    if type(methods) == "table" and type(methods.Show) == "function" then
+        hooksecurefunc(methods, "Show", function(self)
+            if self ~= GameTooltip then pcall(OnTip, self) end
+        end)
+    end
 end
 
 ------------------------------------------------------------------------------------------------ /overlap windows
@@ -316,7 +375,7 @@ function W.Inspect()
     local list = Targets(nil, true)
     local shown, quiet = 0, 0
     for _, t in ipairs(list) do
-        local found = Read(t.f, {})
+        local found = Read(t.f, {}, t.where)
         local parts = {}
         for _, v in pairs(found) do parts[#parts + 1] = ('%s ("%s")'):format(v.cat.name, v.text) end
         if #parts > 0 then
