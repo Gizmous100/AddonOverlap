@@ -1394,7 +1394,7 @@ function ns.Analyze()
             end
             local lv = 0
             if acted then lv = 3
-            elseif e.setOn then lv = 2
+            elseif e.setOn then lv = cat.weakSv and 1 or 2
             elseif e.setOff then lv = 0
             elseif e.meta then lv = 1 end
             e.level = lv
@@ -1533,6 +1533,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
         ns.Tooltips.Inspect()
     elseif msg == "windows" then
         ns.Windows.Inspect()
+    elseif msg == "map" then
+        ns.Map.Inspect()
     elseif msg == "reset" then
         wipe(ns.db.seen)
         ns.db.since = time()
@@ -1545,7 +1547,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap minimap|r: minimap button on/off  ·  "
             .. "|cffffffff/overlap plates|r: what each addon shows over your target  ·  "
             .. "|cffffffff/overlap tips|r: who wrote each line of the last herb or ore tooltip  ·  "
-            .. "|cffffffff/overlap windows|r: which open windows show a known feature")
+            .. "|cffffffff/overlap windows|r: which open windows show a known feature  ·  "
+            .. "|cffffffff/overlap map|r: which addon puts which icons on the open map or the minimap")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))
     else
         ns.UI.Toggle()

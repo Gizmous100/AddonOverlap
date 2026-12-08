@@ -89,7 +89,7 @@ local LEGEND = table.concat({
     "",
     "|cffffffffThe lines under an addon|r",
     "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
-    "    |cff5ad75aseen on nameplates / node tooltips / on screen|r — what the addon was seen drawing or writing there, or a window, tab or button of it whose heading names the feature.",
+    "    |cff5ad75aseen on nameplates / node tooltips / the map / on screen|r — what the addon was seen drawing or writing there, or a window, tab or button of it whose heading names the feature.",
     "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
@@ -435,8 +435,9 @@ local function EntryParts(e, opts, cat)
     local act = e.action
     -- seen over units / on tooltips, not an action
     local onScreen = act and act.kind == "window" -- a window, tab or button of it was seen (Windows.lua)
-    local plates = cat.watch == "plates" or cat.watch == "tips" or onScreen
-    local where = onScreen and "on screen" or cat.watch == "tips" and "on node tooltips" or "on nameplates"
+    local plates = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map" or onScreen
+    local where = onScreen and "on screen" or cat.watch == "tips" and "on node tooltips"
+        or cat.watch == "map" and "on the map" or "on nameplates"
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
     end
@@ -520,9 +521,10 @@ local function CatBlock(r, opts)
     local clash, clashWhen
     local seen = r.seen
     if seen and (seen.clash or 0) > 0 then
-        local seenOn = cat.watch == "plates" or cat.watch == "tips"
+        local seenOn = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map"
         clash = ((cat.watch == "plates" and "Over the same unit %d×: %s")
-            or (cat.watch == "tips" and "On the same tooltip %d×: %s") or "At the same moment %d×: %s")
+            or (cat.watch == "tips" and "On the same tooltip %d×: %s")
+            or (cat.watch == "map" and "On the same spots %d×: %s") or "At the same moment %d×: %s")
             :format(seen.clash, seen.clashWith or "?")
         clashWhen = seenOn and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
             or ("last: %s"):format(Date(seen.clashAt))

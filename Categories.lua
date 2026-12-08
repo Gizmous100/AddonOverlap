@@ -13,6 +13,7 @@
 -- kw       patterns for the addon's name / title / notes (lowercase).
 -- nm       patterns for the addon's name or title alone (lowercase, "$" = its end): "EllesmereUIBags" -> "bags".
 -- nkw      patterns that, found in the name / title / notes, rule a kw or nm match out ("threat meter" for meters).
+-- weakSv   true: a setting found on only says where the switch is; a conflict needs the addons seen doing it.
 -- win      patterns for a heading in an addon's window, or the title of its button's tooltip (lowercase, the whole
 --          text, at most 60 letters): seen on screen, it counts as the addon showing it (Windows.lua).
 local _, ns = ...
@@ -249,6 +250,18 @@ ns.CATEGORIES = {
       kw = { "quest icons? on %a* ?nameplates", "quest marks? on", "nameplate quest", "quest progress on %a* ?nameplates",
              "quest objectives? on %a* ?nameplates", "on enemy nameplates" } },
     { key = "plateIcons", kind = "feature", name = "Same icon twice over one unit (nameplates)", watch = "plates" },
+    -- watch = "map": Map.lua looks at the open world map and the minimap and records two addons whose icons sit on the
+    -- same spot at 2 or more places. A setting alone proves nothing here (weakSv): OneForAll's quest icons step back
+    -- when Questie is loaded, and "icons on" says nothing about which ones.
+    { key = "mapQuests", kind = "feature", name = "Quest marks on the map (givers, turn-ins, objectives)", watch = "map",
+      weakSv = true,
+      sv = { { p = "^enablemapicons$", ctx = { "questie" } }, { p = "^enableminimapicons$", ctx = { "questie" } },
+             { p = "^mapquests$", ctx = { "oneforall" } } } },
+    { key = "mapNodes", kind = "feature", name = "Herbs and ore on the map (world map, minimap)", watch = "map",
+      weakSv = true,
+      sv = { { p = "^showworldmap$", ctx = { "gathermate" } }, { p = "^showminimap$", ctx = { "gathermate" } },
+             { p = "^worldmap$", ctx = { "gatherlite" } }, { p = "^minimap$", ctx = { "gatherlite" } } } },
+    { key = "mapIcons", kind = "feature", name = "Same spot marked twice on the map (other icons)", watch = "map" },
     -- watch = "tips": Tooltips.lua reads the tooltips of herbs and ore and records the addons that write the same
     -- number there (EllesmereUI gatherSkill, SkillUpForever gatherTooltip, Mastercraft tipNodes)
     { key = "nodeTips", kind = "feature", name = "Skill on herb and ore tooltips (Mining 245)", watch = "tips",

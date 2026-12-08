@@ -1,5 +1,16 @@
 # Addon Overlap
 
+## 1.4.0
+
+- **New: icons on the map.** While the world map is open, and on the minimap out of combat, Addon Overlap notes which addon put each icon where. It flags two addons whose icons sit on the same spot at two places or more. Three new categories, 75 in all:
+  - quest marks on the map (givers, turn-ins, objectives);
+  - herbs and ore on the map;
+  - the same spot marked twice with other icons, such as rares.
+- A waypoint on a quest giver (TomTom, a path) doesn't count, and neither does a quest mark on a herb: they sit there on purpose.
+- Each addon's own map switch gets a **Turn off** where Addon Overlap finds it: Questie, OneForAll, GatherMate2, GatherLite. A switch that is on proves nothing alone: only icons seen on the map make a conflict.
+- `/overlap map` lists which addon puts which icons on the open world map (or the minimap), and the spots two of them share.
+- Releases now also go to CurseForge.
+
 ## 1.3.0
 
 - **New: windows, tabs and buttons.** Addon Overlap reads the headings of addon windows when they open, and the titles of addon buttons' tooltips. It flags two addons that show the same kind of window, such as two dungeon journals or two trainer tabs in the spellbook. `/overlap windows` lists what it finds on screen.

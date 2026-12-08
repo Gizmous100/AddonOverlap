@@ -121,6 +121,7 @@ local function IconOf(r)
     if not known then Learn() end
     return known[part] or known[file] or file, part
 end
+P.IconOf = IconOf -- (Map.lua)
 
 ------------------------------------------------------------------------------------------------ who made it
 local UNKNOWN = {}

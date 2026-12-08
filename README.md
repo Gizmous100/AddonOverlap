@@ -23,7 +23,7 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 72 categories:
+Addon Overlap checks 75 categories:
 
 - **Automatic actions (26).** Things addons do on their own:
   - selling grey items, repairing gear;
@@ -32,7 +32,7 @@ Addon Overlap checks 72 categories:
   - loot, loot rolls, bind confirmations;
   - duels and guild invites, cinematics;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (46).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, the skill on herb and ore tooltips, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
+- **Similar modules and windows (49).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks and herbs marked twice on the map, the skill on herb and ore tooltips, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -52,6 +52,8 @@ Each hit carries its evidence, strongest first:
 - the very same icon drawn twice.
 
 **Herb and ore tooltips.** It notes which addon wrote each line of a gathering node's tooltip. When two addons write the same number there, such as the skill the node needs ("Requires 245", "Mining 245"), it flags them.
+
+**The map.** While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.
 
 **Windows, tabs and buttons.** It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it. Two addons seen with the same kind of window, or two tabs for the same thing on the spellbook, are flagged.
 
@@ -73,6 +75,7 @@ Each addon row has buttons:
 | `/overlap plates` | which addon draws what over your target |
 | `/overlap tips` | which addon wrote each line of the last herb or ore tooltip |
 | `/overlap windows` | which open windows show a feature it knows by its heading |
+| `/overlap map` | which addon puts which icons on the open world map (or the minimap), and the spots two of them share |
 | `/overlap quiet` | chat messages on or off |
 | `/overlap keys` | watching key presses on or off |
 | `/overlap minimap` | minimap button on or off |
@@ -87,7 +90,7 @@ Each addon row has buttons:
 
 ## Reporting a problem
 
-Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node; for windows, `/overlap windows` with them open.
+Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open.
 
 ## Files
 
@@ -99,6 +102,7 @@ Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and pas
 | `Plates.lua` | the nameplate check and `/overlap plates` |
 | `Tooltips.lua` | the herb and ore tooltip check and `/overlap tips` |
 | `Windows.lua` | window headings and button tooltips, and `/overlap windows` |
+| `Map.lua` | icons on the world map and the minimap, and `/overlap map` |
 | `Hints.lua` | where other addons keep their own switch for a feature, named as their options name it |
 | `Minimap.lua` | the minimap button |
 
