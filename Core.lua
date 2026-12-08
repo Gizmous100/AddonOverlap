@@ -623,15 +623,18 @@ local function Candidates(nk)
     local c = candCache[nk]
     if c ~= nil then return c end
     c = false
+    local noisy = false
     for i = 1, #NOISE do
         if nk:find(NOISE[i]) then
-            candCache[nk] = c
-            return c
+            noisy = true
+            break
         end
     end
     for i = 1, #RULES do
         local r = RULES[i]
-        if (r.tok == "" or nk:find(r.tok, 1, true)) and nk:find(r.p) and not (r.no and nk:find(r.no)) then
+        -- loud: a rule whose feature is itself such a word (gatherTooltip turns tooltip lines on)
+        if (not noisy or r.loud) and (r.tok == "" or nk:find(r.tok, 1, true)) and nk:find(r.p)
+            and not (r.no and nk:find(r.no)) then
             if not c then c = {} end
             c[#c + 1] = r
         end
@@ -757,11 +760,16 @@ local function NoteCoordination(addon, k, t, ctx)
     end
 end
 
+-- Level by level, the top first: settings sit near the top and data deep down, so a big database
+-- (MastercraftDB: node and price data next to settings.tipNodes) spends the budget on its data last.
 local function WalkSource(src)
-    local stack = { { t = src.root, path = src.label, depth = 0, ctx = norm(src.label):sub(1, 40) } }
+    local queue = { { t = src.root, path = src.label, depth = 0, ctx = norm(src.label):sub(1, 40) } }
+    local head, tail = 1, 1
     local nodes = 0
-    while #stack > 0 do
-        local fr = table.remove(stack)
+    while head <= tail do
+        local fr = queue[head]
+        queue[head] = nil
+        head = head + 1
         local t = fr.t
         if not scan.visited[t] then
             scan.visited[t] = true
@@ -815,7 +823,8 @@ local function WalkSource(src)
                                     elseif k == "factionrealm" then child.only = scan.faction .. " - " .. scan.realm
                                     end
                                 end
-                                stack[#stack + 1] = child
+                                tail = tail + 1
+                                queue[tail] = child
                             end
                         end
                     end
@@ -1508,6 +1517,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
         ns.MinimapButton.Toggle()
     elseif msg == "plates" then
         ns.Plates.Inspect()
+    elseif msg == "tips" then
+        ns.Tooltips.Inspect()
     elseif msg == "reset" then
         wipe(ns.db.seen)
         ns.db.since = time()
@@ -1518,7 +1529,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap quiet|r: chat messages on/off  ·  |cffffffff/overlap reset|r: clear the action history  ·  "
             .. "|cffffffff/overlap keys|r: watching your key presses on/off  ·  "
             .. "|cffffffff/overlap minimap|r: minimap button on/off  ·  "
-            .. "|cffffffff/overlap plates|r: what each addon shows over your target")
+            .. "|cffffffff/overlap plates|r: what each addon shows over your target  ·  "
+            .. "|cffffffff/overlap tips|r: who wrote each line of the last herb or ore tooltip")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))
     else
         ns.UI.Toggle()

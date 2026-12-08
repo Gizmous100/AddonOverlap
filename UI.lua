@@ -89,6 +89,7 @@ local LEGEND = table.concat({
     "",
     "|cffffffffThe lines under an addon|r",
     "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
+    "    |cff5ad75aseen on nameplates / node tooltips|r — what the addon was seen drawing or writing there.",
     "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
@@ -110,7 +111,7 @@ local SECTIONS = {
           .. "vendor, take and turn in a quest, open your mail, accept an invite. Addon Overlap records which addon "
           .. "did it on its own." },
     { key = "feature", title = "SIMILAR MODULES AND WINDOWS",
-      sub = "Features more than one addon has: bags, quest trackers, nameplate marks…",
+      sub = "Features more than one addon has: bags, quest trackers, nameplate marks, tooltip lines…",
       empty = "No similar modules." },
 }
 
@@ -399,7 +400,9 @@ end
 local function EntryParts(e, opts, cat)
     local parts = {}
     local act = e.action
-    local plates = cat.watch == "plates" -- seen over units, not an action
+    -- seen over units / on tooltips, not an action
+    local plates = cat.watch == "plates" or cat.watch == "tips"
+    local where = cat.watch == "tips" and "on node tooltips" or "on nameplates"
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
     end
@@ -407,13 +410,14 @@ local function EntryParts(e, opts, cat)
         parts[#parts + 1] = { text = (plates and "|cff8c8c8cseen %d× before that|r"
             or "|cff8c8c8cdid it on its own %d× before that|r"):format(act.auto) }
     elseif act and (act.auto or 0) > 0 then
-        local s = (plates and "|cff5ad75aseen on nameplates %d×|r" or "|cff5ad75adid it on its own %d×|r"):format(act.auto)
+        local s = plates and ("|cff5ad75aseen " .. where .. " %d×|r"):format(act.auto)
+            or ("|cff5ad75adid it on its own %d×|r"):format(act.auto)
         if e.change then s = plates and "|cffff7070still shows it|r" or "|cffff7070still does it on its own|r" end
         if (act.manual or 0) > 0 then
             s = s .. (" |cffa0a0a0(+%d× on your click)|r"):format(act.manual)
         end
         if plates or not act.api then
-            -- over nameplates the sample is what was seen ("Angerclaw Mauler: 7/8"), not code
+            -- over nameplates / on tooltips the sample is what was seen ("Angerclaw Mauler: 7/8"), not code
             parts[#parts + 1] = { text = s .. ("  |cff8c8c8c%s · %s|r"):format(act.api or "?", Date(act.last)) }
         else
             parts[#parts + 1] = { label = s, code = act.api, tail = "|cff8c8c8c" .. Date(act.last) .. "|r" }
@@ -466,9 +470,11 @@ local function CatBlock(r, opts)
     local clash, clashWhen
     local seen = r.seen
     if seen and (seen.clash or 0) > 0 then
-        clash = ((cat.watch == "plates" and "Over the same unit %d×: %s" or "At the same moment %d×: %s"))
+        local seenOn = cat.watch == "plates" or cat.watch == "tips"
+        clash = ((cat.watch == "plates" and "Over the same unit %d×: %s")
+            or (cat.watch == "tips" and "On the same tooltip %d×: %s") or "At the same moment %d×: %s")
             :format(seen.clash, seen.clashWith or "?")
-        clashWhen = cat.watch == "plates" and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
+        clashWhen = seenOn and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
             or ("last: %s"):format(Date(seen.clashAt))
     end
     local rows = { {

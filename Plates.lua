@@ -50,11 +50,80 @@ end
 local UNKNOWN = {}
 local ownerCache = setmetatable({}, { __mode = "k" })
 
+-- Seen being made: what an addon creates under a nameplate (CreateFrame, CreateTexture, CreateFontString), noted at
+-- once from the call stack. For a client whose frames don't tell where they were made (GetSourceLocation).
+local createdBy = setmetatable({}, { __mode = "k" })
+local plateCache = setmetatable({}, { __mode = "k" })
+
+-- true when f is a nameplate or something on one
+local function OnPlate(f)
+    local seen = {}
+    for _ = 1, 10 do
+        if type(f) ~= "table" then break end
+        local c = plateCache[f]
+        if c ~= nil then
+            for i = 1, #seen do plateCache[seen[i]] = c end
+            return c
+        end
+        seen[#seen + 1] = f
+        if rawget(f, "namePlateUnitToken") ~= nil then
+            for i = 1, #seen do plateCache[seen[i]] = true end
+            return true
+        end
+        local name = Safe(f, "GetName")
+        if type(name) == "string" and name:find("^NamePlate%d") then
+            for i = 1, #seen do plateCache[seen[i]] = true end
+            return true
+        end
+        f = Safe(f, "GetParent")
+    end
+    return false -- (not kept: a frame can be put on a plate later)
+end
+
+local function Last(obj, method)
+    local t = List(obj, method)
+    return t[#t]
+end
+
+-- after frame:CreateTexture / CreateFontString: the new region is the frame's last one
+function P.NoteRegion(frame)
+    if not OnPlate(frame) then return end
+    local who = ns.CallerFromStack(debugstack(3, 20, 0) or "")
+    local r = who and Last(frame, "GetRegions")
+    if type(r) == "table" and createdBy[r] == nil then createdBy[r] = who end
+end
+
+-- after CreateFrame(type, name, parent): the new frame is the parent's last child
+function P.NoteChild(parent)
+    if type(parent) ~= "table" or not OnPlate(parent) then return end
+    local who = ns.CallerFromStack(debugstack(3, 20, 0) or "")
+    local c = who and Last(parent, "GetChildren")
+    if type(c) == "table" and createdBy[c] == nil then createdBy[c] = who end
+end
+
+do
+    hooksecurefunc("CreateFrame", function(_, _, parent) pcall(P.NoteChild, parent) end)
+    -- the methods every frame type shares sit in one table per type: hook the types quest marks are made of
+    for _, kind in ipairs({ "Frame", "Button", "StatusBar" }) do
+        local ok, sample = pcall(CreateFrame, kind)
+        local mt = ok and getmetatable(sample)
+        local methods = mt and mt.__index
+        if type(methods) == "table" then
+            for _, m in ipairs({ "CreateTexture", "CreateFontString" }) do
+                if type(methods[m]) == "function" then
+                    hooksecurefunc(methods, m, function(frame) pcall(P.NoteRegion, frame) end)
+                end
+            end
+        end
+    end
+end
+
 -- an addon's name, false for the game's own code, nil when it can't be told
 local function MadeBy(obj)
     local c = ownerCache[obj]
     if c == nil then
         c = ns.OwnerOfLocation((Safe(obj, "GetSourceLocation")))
+        if c == nil then c = createdBy[obj] end
         if c == nil then c = UNKNOWN end
         ownerCache[obj] = c
     end
@@ -147,13 +216,30 @@ local function UnitOf(plate)
     if type(u) == "string" and not issecret(u) then return u end
 end
 
--- true / false, or nil when the game can't tell
+-- true / false, or nil when the game can't tell. WoW Forever's own check can miss: its unit tooltip lists kill
+-- objectives but not quest items (OneForAll's notes), so a "no" is only a "not sure".
 local function QuestUnit(unit)
     local f = C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest
-    if not f then return nil end
-    local ok, v = pcall(f, unit)
-    if not ok or issecret(v) then return nil end
-    return v and true or false
+    local answer
+    if f then
+        local ok, v = pcall(f, unit)
+        if ok and not issecret(v) then
+            if v then return true end
+            answer = false
+        end
+    end
+    local get, T = C_TooltipInfo and C_TooltipInfo.GetUnit, Enum and Enum.TooltipDataLineType
+    if get and T and T.QuestObjective then
+        local ok, data = pcall(get, unit)
+        if ok and type(data) == "table" and type(data.lines) == "table" then
+            for _, line in ipairs(data.lines) do
+                local t = type(line) == "table" and line.type
+                if t ~= nil and not issecret(t) and (t == T.QuestObjective or t == T.QuestTitle) then return true end
+            end
+            answer = false
+        end
+    end
+    return answer
 end
 
 local function UnitLabel(unit)
@@ -185,7 +271,9 @@ end
 ------------------------------------------------------------------------------------------------ recording
 local counted = {} -- unit + category -> time it was last counted
 
-local function Record(catKey, owners, samples, unitName, key)
+-- Counts what owners were seen showing (samples[owner] = what) on one unit or tooltip, once per `key` in 5 minutes.
+-- `subject` names it in the chat message ("the tooltip of Small Thorium Vein"); the unit's name by default.
+local function Record(catKey, owners, samples, unitName, key, subject)
     local cat = ns.catByKey[catKey]
     local db = ns.db
     local now = time()
@@ -214,10 +302,13 @@ local function Record(catKey, owners, samples, unitName, key)
         for _, o in ipairs(distinct) do parts[#parts + 1] = samples[o] or "?" end
         s.clashSample = unitName .. ": " .. table.concat(parts, " · ")
         ns.NotifyOnce("plates:" .. catKey .. ":" .. s.clashWith,
-            ("%s: |cffff5555%s shows it twice, from %s|r. Details: /overlap"):format(cat.name, unitName, s.clashWith))
+            ("%s: |cffff5555%s shows it twice, from %s|r. Details: /overlap"):format(cat.name, subject or unitName,
+                s.clashWith))
     end
     if ns.UI and ns.UI.OnData then ns.UI.OnData() end
 end
+ns.RecordSighting = Record -- (Tooltips.lua)
+ns.DistinctAddons = Distinct
 
 local function Short(id)
     id = tostring(id)
@@ -232,17 +323,19 @@ local function CheckPlate(plate)
     if not next(found) then return end
     local label, key = UnitLabel(unit), UnitKey(unit, plate)
 
-    -- quest marks: a progress text or a quest icon
-    if QuestUnit(unit) ~= false then
-        local owners, samples = {}, {}
-        for o, e in pairs(found) do
-            if e.progress or e.quest then
-                owners[#owners + 1] = o
-                samples[o] = e.progress and e.quest and (e.progress .. " + icon") or e.progress or ("icon " .. Short(e.quest))
-            end
+    -- quest marks: a progress text or a quest icon. When the game says the unit is no quest's, a progress text
+    -- counts only next to a quest icon of the same addon ("540/1000" alone can be health); a quest icon always counts
+    -- (an addon that draws one knows the quest: a bag over a mob that drops a quest item).
+    local questUnit = QuestUnit(unit)
+    local owners, samples = {}, {}
+    for o, e in pairs(found) do
+        local progress = (questUnit ~= false or e.quest) and e.progress or nil
+        if progress or e.quest then
+            owners[#owners + 1] = o
+            samples[o] = progress and e.quest and (progress .. " + icon") or progress or ("icon " .. Short(e.quest))
         end
-        if #owners > 0 then Record("questPlates", owners, samples, label, key) end
     end
+    if #owners > 0 then Record("questPlates", owners, samples, label, key) end
 
     -- the very same icon from two addons (quest icons are counted above)
     local byIcon = {}
@@ -299,8 +392,11 @@ function P.Inspect()
         return
     end
     local q = QuestUnit(unit)
-    ns.Print(("over |cffffffff%s|r (quest unit: %s; the game tells who made frames: %s):"):format(UnitLabel(unit),
-        q == nil and "unknown" or (q and "yes" or "no"), Safe(plate, "GetSourceLocation") and "yes" or "no"))
+    local made = 0
+    for _ in pairs(createdBy) do made = made + 1 end
+    ns.Print(("over |cffffffff%s|r (quest unit: %s; the game tells who made frames: %s; seen being made: %d):")
+        :format(UnitLabel(unit), q == nil and "unknown" or (q and "yes" or "no"),
+            Safe(plate, "GetSourceLocation") and "yes" or "no", made))
     local found = Collect(plate, true)
     local names = {}
     for o in pairs(found) do names[#names + 1] = o end

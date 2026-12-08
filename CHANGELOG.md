@@ -1,5 +1,12 @@
 # Addon Overlap
 
+## 1.2.0
+
+- **New: herb and ore tooltips.** Finds addons that write the same number on a gathering node's tooltip, such as the skill it needs ("Requires 245", "Mining 245", "Mining (245)"). Each of them gets a **Turn off** button for its own switch. `/overlap tips` shows which addon wrote each line of the last such tooltip.
+- **Nameplates:** quest marks are found also when the game doesn't tell which addon made them. Addon Overlap now notes the addon when the mark is made.
+- **Nameplates:** a quest icon counts even when the game doesn't call the mob a quest mob. WoW Forever misses mobs that drop a quest item. A progress text such as "3/9" without an icon still counts only on a quest mob.
+- **Settings scan:** big saved settings are read level by level. A setting next to a large database is no longer missed, for example Mastercraft's `tipNodes`.
+
 ## 1.1.1
 
 - Tooltips of the row buttons open beside the window, so they no longer cover the rows.

@@ -23,7 +23,7 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 65 categories:
+Addon Overlap checks 66 categories:
 
 - **Automatic actions (26).** Things addons do on their own:
   - selling grey items, repairing gear;
@@ -32,7 +32,7 @@ Addon Overlap checks 65 categories:
   - loot, loot rolls, bind confirmations;
   - duels and guild invites, cinematics;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (39).** Bags, quest trackers, quest marks on nameplates, damage meters, maps, minimap, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
+- **Similar modules and windows (40).** Bags, quest trackers, quest marks on nameplates, the skill on herb and ore tooltips, damage meters, maps, minimap, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -51,6 +51,8 @@ Each hit carries its evidence, strongest first:
 - quest marks drawn by two addons over one mob;
 - the very same icon drawn twice.
 
+**Herb and ore tooltips.** It notes which addon wrote each line of a gathering node's tooltip. When two addons write the same number there, such as the skill the node needs ("Requires 245", "Mining 245"), it flags them.
+
 ## Fixing it
 
 Each addon row has buttons:
@@ -66,6 +68,7 @@ Each addon row has buttons:
 | `/overlap` or `/ovl` | open or close the window |
 | `/overlap scan` | scan the addons again |
 | `/overlap plates` | which addon draws what over your target |
+| `/overlap tips` | which addon wrote each line of the last herb or ore tooltip |
 | `/overlap quiet` | chat messages on or off |
 | `/overlap keys` | watching key presses on or off |
 | `/overlap minimap` | minimap button on or off |
@@ -80,7 +83,7 @@ Each addon row has buttons:
 
 ## Reporting a problem
 
-Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob.
+Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node.
 
 ## Files
 
@@ -90,6 +93,7 @@ Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and pas
 | `Core.lua` | hooks, the settings scan, grouping of packages, analysis, Turn off / Disable, slash commands |
 | `UI.lua` | the main window, confirm dialogs, Copy as text |
 | `Plates.lua` | the nameplate check and `/overlap plates` |
+| `Tooltips.lua` | the herb and ore tooltip check and `/overlap tips` |
 | `Minimap.lua` | the minimap button |
 
 A new kind of duplicate usually means a new entry in `Categories.lua`.

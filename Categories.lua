@@ -246,6 +246,14 @@ ns.CATEGORIES = {
       kw = { "quest icons? on %a* ?nameplates", "quest marks? on", "nameplate quest", "quest progress on %a* ?nameplates",
              "quest objectives? on %a* ?nameplates", "on enemy nameplates" } },
     { key = "plateIcons", kind = "feature", name = "Same icon twice over one unit (nameplates)", watch = "plates" },
+    -- watch = "tips": Tooltips.lua reads the tooltips of herbs and ore and records the addons that write the same
+    -- number there (EllesmereUI gatherSkill, SkillUpForever gatherTooltip, Mastercraft tipNodes)
+    { key = "nodeTips", kind = "feature", name = "Skill on herb and ore tooltips (Mining 245)", watch = "tips",
+      -- loud: these names say "tooltip", which on other settings only tunes a feature
+      sv = { "^gatherskill$", "^tipnodes$", "^nodeskilltips?$", { p = "^gathertooltips?$", loud = true },
+             { p = "^nodetooltips?$", loud = true }, { p = "^tooltipnodes?$", loud = true },
+             { p = "^tooltips?$", ctx = { "gather" }, loud = true } },
+      kw = { "gathering skill in tooltips", "skill on %a* ?node tooltips", "skill a node needs", "node tooltips?" } },
     { key = "dialog", kind = "feature", name = "NPC dialogue (dialogue window / keys)",
       kw = { "dialogue ui", "dialogue box", "dialog box", "talk window", "talk ?box", "talking head", "quest dialogue",
              "npc dialogue", "immersion", "dialog ?key", "hit a key", "press a key" } },
