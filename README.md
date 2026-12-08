@@ -23,7 +23,7 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 75 categories:
+Addon Overlap checks 76 categories:
 
 - **Automatic actions (26).** Things addons do on their own:
   - selling grey items, repairing gear;
@@ -32,7 +32,7 @@ Addon Overlap checks 75 categories:
   - loot, loot rolls, bind confirmations;
   - duels and guild invites, cinematics;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (49).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks and herbs marked twice on the map, the skill on herb and ore tooltips, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
+- **Similar modules and windows (50).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -53,7 +53,7 @@ Each hit carries its evidence, strongest first:
 
 **Herb and ore tooltips.** It notes which addon wrote each line of a gathering node's tooltip. When two addons write the same number there, such as the skill the node needs ("Requires 245", "Mining 245"), it flags them.
 
-**The map.** While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.
+**The map.** While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.
 
 **Windows, tabs and buttons.** It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it. Two addons seen with the same kind of window, or two tabs for the same thing on the spellbook, are flagged.
 

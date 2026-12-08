@@ -1447,6 +1447,12 @@ function ns.InitDB()
     if db.opts.disabled == nil then db.opts.disabled = false end
     if db.opts.notify == nil then db.opts.notify = true end
     db.since = db.since or time()
+    -- 1.4.1 sorts map icons better (herb and ore pins known by name, guild dots apart): what 1.4.0 put under "other
+    -- icons" is looked at again
+    if (tonumber(db.mapRev) or 0) < 2 then
+        db.seen.mapIcons = nil
+        db.mapRev = 2
+    end
     ns.db = db
 end
 

@@ -31,6 +31,11 @@ ns.HINTS = {
         libraryBooks = { page = true },
         hunterPets = { page = true },
         instanceTracker = { path = { "/ofa", "Interface", "Dungeon tracker" } },
+        mapQuests = { path = { "/ofa", "World Map", "Quests", "Quest icons" } },
+        mapGuild = { path = { "/ofa", "Guild", "World Map", "Guild members on the map" } },
+    },
+    OpenMap = {
+        mapGuild = { path = { "Settings", "AddOns", "OpenMap", "Guild members on the map" } },
     },
     Leatrix_Plus = {
         questAccept = LTP_QUESTS,
@@ -46,6 +51,8 @@ ns.HINTS = {
     },
     Mastercraft = {
         nodeTips = { path = { "/mc", "Settings", "Tooltip", "Other", "Gathering nodes: skill and what they give" } },
+        -- (the world map's switch is on its General page)
+        mapNodes = { path = { "/mc", "Settings", "Nodes", "Gathering nodes on the minimap" } },
     },
     SkillUpForever = {
         nodeTips = { path = { "Settings", "AddOns", "Skill Up Forever", "Tooltips and sorting",

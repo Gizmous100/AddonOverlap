@@ -260,7 +260,14 @@ ns.CATEGORIES = {
     { key = "mapNodes", kind = "feature", name = "Herbs and ore on the map (world map, minimap)", watch = "map",
       weakSv = true,
       sv = { { p = "^showworldmap$", ctx = { "gathermate" } }, { p = "^showminimap$", ctx = { "gathermate" } },
-             { p = "^worldmap$", ctx = { "gatherlite" } }, { p = "^minimap$", ctx = { "gatherlite" } } } },
+             { p = "^worldmap$", ctx = { "gatherlite" } }, { p = "^minimap$", ctx = { "gatherlite" } },
+             { p = "^mappinsworld$", ctx = { "thesentenced" } }, { p = "^mappinsmini$", ctx = { "thesentenced" } },
+             { p = "^nodesminimap$", ctx = { "mastercraft" } }, { p = "^nodesworldmap$", ctx = { "mastercraft" } } } },
+    -- OneForAll shows its own guild members and those who share through OpenMap; OpenMap shows them too
+    { key = "mapGuild", kind = "feature", name = "Guild members and friends on the map (a dot where they stand)",
+      watch = "map", weakSv = true,
+      sv = { { p = "^guildmap$", ctx = { "oneforall" } }, { p = "^guild$", ctx = { "openmap" } },
+             { p = "^friends$", ctx = { "openmap" } } } },
     { key = "mapIcons", kind = "feature", name = "Same spot marked twice on the map (other icons)", watch = "map" },
     -- watch = "tips": Tooltips.lua reads the tooltips of herbs and ore and records the addons that write the same
     -- number there (EllesmereUI gatherSkill, SkillUpForever gatherTooltip, Mastercraft tipNodes)

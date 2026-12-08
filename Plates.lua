@@ -60,6 +60,8 @@ local KNOWN_FILES = { "Interface\\TargetingFrame\\PortraitQuestBadge", "Interfac
     "Interface\\GossipFrame\\DailyActiveQuestIcon", "Interface\\Cursor\\Attack", "Interface\\Cursor\\Pickup",
     "Interface\\Cursor\\Quest", "Interface\\Cursor\\QuestRepeatable", "Interface\\Cursor\\QuestTurnIn",
     "Interface\\Cursor\\Interact",
+    -- herbs and ore on the map (Map.lua: TheSentenced's guild pins use them)
+    "Interface\\Icons\\Trade_Mining", "Interface\\Icons\\Trade_Herbalism",
     -- fills, not icons (PART_WORDS)
     "Interface\\Buttons\\WHITE8X8", "Interface\\ChatFrame\\ChatFrameBackground",
     "Interface\\TargetingFrame\\UI-StatusBar", "Interface\\Tooltips\\UI-Tooltip-Background",

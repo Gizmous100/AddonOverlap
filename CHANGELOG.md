@@ -1,5 +1,14 @@
 # Addon Overlap
 
+## 1.4.1
+
+- **Herb and ore pins with the game's icons are recognized.** TheSentenced's guild pins (the Mining and Herbalism icons) on GatherMate2's nodes now go to "Herbs and ore on the map", not to "other icons". Its map switches get a **Turn off**.
+- **New category: guild members and friends on the map**, 76 in all. OneForAll shows guild members as dots, including those who share their place through OpenMap, and OpenMap shows them too. A dot that stands on a herb or a quest giver doesn't count.
+- **Mastercraft's gathering nodes** on the map and minimap are recognized, with a **Turn off**.
+- Where to switch it off: OneForAll's quest icons and guild dots on the map, OpenMap's guild members, Mastercraft's minimap nodes.
+- **Faster on big maps:** up to 15,000 frames per look (a stitched map has thousands), and a map view that hasn't changed is looked at again only after 10 seconds.
+- What 1.4.0 put under "Same spot marked twice on the map (other icons)" is cleared once, and sorted again as you play.
+
 ## 1.4.0
 
 - **New: icons on the map.** While the world map is open, and on the minimap out of combat, Addon Overlap notes which addon put each icon where. It flags two addons whose icons sit on the same spot at two places or more. Three new categories, 75 in all:

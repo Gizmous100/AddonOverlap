@@ -1,8 +1,8 @@
 -- Addon Overlap: the same place marked twice on the map. While the world map is open (a look every 2 s) and on the
 -- minimap (every 3 s out of combat) it notes each addon's icons and where they sit on screen. Two addons (not one
 -- package) whose icons sit on the same spot, at 2 or more places, are recorded like the nameplate marks
--- (AddonOverlapDB.seen), by what the icons are: quest marks (mapQuests), herbs and ore (mapNodes), anything else
--- (mapIcons). A pin made by a library (HereBeDragons) belongs to the addon whose icon is in it.
+-- (AddonOverlapDB.seen), by what the icons are: quest marks (mapQuests), herbs and ore (mapNodes), guild members and
+-- friends (mapGuild), anything else (mapIcons). A pin made by a library (HereBeDragons) belongs to the addon whose icon is in it.
 -- /overlap map lists what each addon shows on the open map (or the minimap) and the spots they share.
 local _, ns = ...
 
@@ -11,7 +11,8 @@ ns.Map = M
 
 local issecret = issecretvalue or function() return false end
 local TICK_MAP, TICK_MINI = 2, 3
-local MAX_NODES = 5000          -- frames and textures looked at per look
+local MAX_NODES = 15000         -- frames and textures looked at per look (a stitched map has thousands of tiles)
+local SAME_VIEW = 10            -- s: an unchanged world map view is looked at again only after this
 local MIN_SIZE = 5              -- UI px: an icon, not a dot
 local MAX_SIZE = 64             -- on the world map (zoomed in, pins grow)
 local MAX_SIZE_MINI = 26        -- on the minimap: its buttons (31 px) are no pins
@@ -27,6 +28,8 @@ local QUEST_WORDS = { "quest", "available", "complete", "turnin", "turn_in", "ob
     "bang", "slay", "pickup" }
 -- a herb or ore (an item icon is a number: then both addons being gathering ones tells it)
 local NODE_WORDS = { "herb", "mining", "mineral", "inv_ore", "_ore_", "deposit", "vein", "gathermate", "gatherlite" }
+-- a player: a guild member or friend where they stand (OneForAll's guild dots use the game's PlayerPartyBlip)
+local PEOPLE_WORDS = { "partyblip", "raidblip", "playerparty", "playerraid" }
 -- textures that are parts of a pin, not its icon
 local PART_WORDS = { "white8", "border", "glow", "shadow", "highlight", "mask", "backdrop", "background", "blank",
     "ring", "circle", "arrow", "spark" }
@@ -127,12 +130,19 @@ local function Collect(root, maxSize, keep, all)
         local node = table.remove(stack)
         local f = node.f
         n = n + 1
-        -- textures right on a frame that is no addon's icon: a pin from the game's pool with an addon's template
+        -- textures right on a frame that is no addon's icon: a pin from the game's pool with an addon's template.
+        -- (a region has its frame's scale; its size first: the map's tiles stop at the second question)
+        local fk = Safe(f, "GetEffectiveScale")
+        fk = (Num(fk) and fk or 1) / uiScale
         for _, r in ipairs(List(f, "GetRegions")) do
             n = n + 1
-            if Safe(r, "GetObjectType") == "Texture" and Safe(r, "IsVisible") and (Safe(r, "GetAlpha") or 1) > 0.05 then
-                local x, y, lo, hi = Box(r, f)
-                if IconSized(lo, hi, maxSize) and (not keep or keep(x, y)) then
+            local w, h = Safe(r, "GetSize")
+            local lo, hi = Num(w, h) and math.min(w, h) * fk, Num(w, h) and math.max(w, h) * fk
+            if IconSized(lo, hi, maxSize) and Safe(r, "GetObjectType") == "Texture" and Safe(r, "IsVisible")
+                and (Safe(r, "GetAlpha") or 1) > 0.05 then
+                local x, y = Safe(r, "GetCenter")
+                if Num(x, y) then x, y = x * fk, y * fk else x = nil end
+                if x and (not keep or keep(x, y)) then
                     local IconOf = ns.Plates and ns.Plates.IconOf
                     local name, id = IconOf and IconOf(r)
                     if name and not HasWord(tostring(name):lower(), PART_WORDS) then
@@ -171,22 +181,28 @@ local function Collect(root, maxSize, keep, all)
 end
 
 ------------------------------------------------------------------------------------------------ the spots shared
--- what an icon looks like: "quest", "node", "other" (a name without those words) or "?" (only a file number)
+-- what an icon looks like: "people", "quest", "node", "other" (a name without those words) or "?" (only a file number)
 local function LookOf(icon)
     local name = (icon.name or ""):lower()
+    if HasWord(name, PEOPLE_WORDS) then return "people" end
     if HasWord(name, QUEST_WORDS) then return "quest" end
     if HasWord(name, NODE_WORDS) then return "node" end
-    if name == "" or name:find("^%d+$") then return "?" end
+    if name == "" or name:find("^%-?%d+$") then return "?" end -- (an addon's own file: a negative number)
     return "other"
 end
 
 -- The category of two icons on one spot, nil when they aren't the same thing twice: a waypoint (TomTom, a path)
--- sits on a quest giver or a herb on purpose; a quest mark next to a herb is two things in one place.
+-- sits on a quest giver or a herb on purpose; a quest mark next to a herb is two things in one place, and so is a
+-- guild member standing on one.
 local function KindOf(a, b)
     local inv = ns.inventory
     local A, B = inv and inv.byName[a.owner], inv and inv.byName[b.owner]
     if (A and A.meta and A.meta.navigation) or (B and B.meta and B.meta.navigation) then return nil end
     local la, lb = LookOf(a), LookOf(b)
+    if la == "people" or lb == "people" then
+        if (la == "people" or la == "?") and (lb == "people" or lb == "?") then return "mapGuild" end
+        return nil
+    end
     if la == "quest" or lb == "quest" then
         if (la == "quest" or la == "?") and (lb == "quest" or lb == "?") then return "mapQuests" end
         return nil
@@ -297,12 +313,20 @@ local function MapName(id)
     return type(info) == "table" and type(info.name) == "string" and info.name or "the world map"
 end
 
-local function LookWorldMap(all)
+local lastView, lastViewAt
+
+local function LookWorldMap(all, quick)
     local canvas, wm = Canvas()
     if not canvas then return nil end
-    local icons, looked = Collect(canvas, MAX_SIZE, nil, all)
     local mapID = Safe(wm, "GetMapID")
     local cx, cy, clo = Box(canvas)
+    if quick then
+        local view = ("%s:%d:%d:%d"):format(tostring(mapID), math.floor((clo or 0) + 0.5), math.floor((cx or 0) + 0.5),
+            math.floor((cy or 0) + 0.5))
+        if view == lastView and GetTime() - lastViewAt < SAME_VIEW then return nil end
+        lastView, lastViewAt = view, GetTime()
+    end
+    local icons, looked = Collect(canvas, MAX_SIZE, nil, all)
     local cw, ch = Safe(canvas, "GetSize")
     local k = (Safe(canvas, "GetEffectiveScale") or 1) / uiScale
     local function place(icon)
@@ -346,7 +370,7 @@ end
 function M.Look()
     if not ns.inventory or not ns.RecordSighting then return end
     uiScale = (UIParent and Safe(UIParent, "GetEffectiveScale")) or 1
-    local icons, place, name = LookWorldMap()
+    local icons, place, name = LookWorldMap(false, true)
     if icons then
         Note(Shared(icons), name, "the world map (" .. name .. ")", place, APART_MAP, "map")
     end
