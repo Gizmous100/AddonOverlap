@@ -126,6 +126,8 @@ Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/pack
 
 *Actions → Release → Run workflow* only builds the zip, as a downloadable artifact, without publishing anything.
 
+A release doesn't change the CurseForge project page. The page's description is kept in `.github/curseforge-description.html`, as HTML. When a release adds or renames a feature, update that file and paste it into **Description** in the CurseForge author console.
+
 ## License
 
 [MIT](LICENSE).
