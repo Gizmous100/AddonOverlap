@@ -118,6 +118,14 @@ ns.HINTS = {
         mapIcons = { path = { "/qtp", "Map and minimap", "Quest objectives on the map" } },
         mapQuests = { path = { "/qtp", "Map and minimap", "Quest objectives on the map" } },
     },
+    TheSentenced = {
+        -- (on unless turned off: until then it isn't in its saved settings; its window is in Polish)
+        gatherTrack = { path = { "/ts ustawienia", "Mapa", "Automatyczne tropienie" } },
+    },
+    TrackByTarget = {
+        -- (one choice of four; the other three go back to Find Herbs or Find Minerals after a fight)
+        gatherTrack = { path = { "/autotrack", "After the fight", "Stay on the creature tracking" } },
+    },
     WhatsTraining = {
         trainerInfo = { none = "its tab in the spellbook is the addon itself" },
     },

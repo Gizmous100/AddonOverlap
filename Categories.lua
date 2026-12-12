@@ -5,6 +5,7 @@
 --          cond = "merchant": counts only while a merchant window is open.
 --          cond = "opening": counts only in the first seconds after one of the `triggers` (a scan that starts by itself
 --          when a window opens; what you start later is left alone).
+--          cond = "gatherTrack": counts only when it turns on Find Herbs or Find Minerals (not another tracking).
 -- triggers events that open the moment for the action (a window shows). A call counts as yours (manual) only
 --          if a click / key / pad press happened after that event and right before the call.
 -- hints    events whose listeners are shown as a weak hint.
@@ -13,7 +14,8 @@
 --            nctx = {...} the parent path must contain none of }. The parent path starts with the settings'
 --          own name ("questiedbprofile/...", "azerothtaxidb"), so a bare "autoAccept" can be told apart.
 --          loud = true: counts even when its name sounds like it only tunes a feature ("tooltip"); nonum = true: a
---          number under that name is not the switch.
+--          number under that name is not the switch. off = {...}: for a setting that holds a choice, the values
+--          (lowercase) that mean the feature is off ("keep").
 -- kw       patterns for the addon's name / title / notes (lowercase).
 -- nm       patterns for the addon's name or title alone (lowercase, "$" = its end): "EllesmereUIBags" -> "bags".
 -- nkw      patterns that, found in the name / title / notes, rule a kw or nm match out ("threat meter" for meters).
@@ -253,6 +255,21 @@ ns.CATEGORIES = {
         triggers = {}, hints = {},
         sv = { "^autoshare", "^sharequests?$", "^autopush" },
         kw = { "auto[%s%-]?share", "shares? quests? automatically", "auto[%s%-]?push" },
+    },
+    {
+        -- The game keeps one tracking spell on at a time. Two addons that turn Find Herbs or Find Minerals on by
+        -- themselves (TheSentenced every 15 s and after each fight, TrackByTarget after a fight) undo each other's
+        -- choice, and the tracking you picked. Only a call that turns one of them on counts (cond "gatherTrack"). The
+        -- game's own tracking menu is yours, and so is an addon's button you click (Mastercraft's "Turn on").
+        key = "gatherTrack", kind = "auto", name = "Auto-enable Find Herbs / Find Minerals (minimap tracking)",
+        apis = { { "C_Minimap.SetTracking", "SetTracking", cond = "gatherTrack" } },
+        -- what an addon turns on after a new target, the end of a fight or a loading screen is its own doing
+        triggers = { "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }, hints = {},
+        sv = { { p = "^gathertracking$", ctx = { "thesentenced" } },
+               -- TrackByTarget after the fight: back to gathering ("before", "herbs", "minerals") or "keep"
+               { p = "^after$", ctx = { "trackbytarget" }, off = { "keep" } },
+               "^autogathertrack", "^autotrackgather", "^autofindherbs", "^autofindminerals" },
+        kw = { "find herbs", "find minerals" },
     },
 
     ---------------------------------------------------------------- similar modules / windows

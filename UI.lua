@@ -459,11 +459,13 @@ local function EntryParts(e, opts, cat)
         if (act.manual or 0) > 0 then
             s = s .. (" |cffa0a0a0(+%d× on your click)|r"):format(act.manual)
         end
+        -- the date of the last time it did it on its own (a click of yours later is not that)
+        local when = Date(ns.LastAuto(act) or act.last)
         if plates or not act.api then
             -- over nameplates / on tooltips the sample is what was seen ("Angerclaw Mauler: 7/8"), not code
-            parts[#parts + 1] = { text = s .. ("  |cff8c8c8c%s · %s|r"):format(act.api or "?", Date(act.last)) }
+            parts[#parts + 1] = { text = s .. ("  |cff8c8c8c%s · %s|r"):format(act.api or "?", when) }
         else
-            parts[#parts + 1] = { label = s, code = act.api, tail = "|cff8c8c8c" .. Date(act.last) .. "|r" }
+            parts[#parts + 1] = { label = s, code = act.api, tail = "|cff8c8c8c" .. when .. "|r" }
         end
     elseif act and (act.manual or 0) > 0 and opts.weak then
         parts[#parts + 1] = { text = ("|cffa0a0a0only on your click / key: %d×|r"):format(act.manual) }

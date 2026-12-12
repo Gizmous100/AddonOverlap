@@ -482,7 +482,8 @@ function ns.Record(c, manual)
         s.addons[c.addon] = e
     end
     if manual then e.manual = (e.manual or 0) + 1 else e.auto = (e.auto or 0) + 1 end
-    e.last = time()
+    e.last = time() -- any call, also one on your click
+    if not manual then e.lastAuto = e.last end
     e.api = c.api
     if manual then return end
 
@@ -537,6 +538,38 @@ local function Resolve(path)
     if type(rawget(_G, path)) == "function" then return _G, path end
 end
 
+-- cond = "gatherTrack": SetTracking(index, true) that turns on Find Herbs or Find Minerals. By spell ID (Forever also
+-- lists other ranks of them: 8387, 8388), else by the spell's name in the client's language.
+local GATHER_TRACK = { [2383] = true, [2580] = true, [8387] = true, [8388] = true }
+
+local function SpellName(id)
+    local ok, n = pcall(function()
+        if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
+        local old = rawget(_G, "GetSpellInfo")
+        return type(old) == "function" and (old(id)) or nil
+    end)
+    if ok and type(n) == "string" and not issecret(n) then return n end
+end
+
+local function TurnsOnGathering(index, on)
+    if issecret(index) or issecret(on) or type(index) ~= "number" or on == false then return false end
+    local M = C_Minimap
+    local get = M and M.GetTrackingInfo or rawget(_G, "GetTrackingInfo")
+    if type(get) ~= "function" then return false end
+    -- a table on newer clients; name, texture, active, category, nested, spellID on older ones
+    local ok, a, _, _, _, _, f = pcall(get, index)
+    if not ok then return false end
+    local name, spellID
+    if type(a) == "table" then name, spellID = a.name, a.spellID else name, spellID = a, f end
+    if spellID == nil and M and M.GetTrackingFilter then
+        local okF, filter = pcall(M.GetTrackingFilter, index)
+        if okF and type(filter) == "table" then spellID = filter.spellID end
+    end
+    if type(spellID) == "number" and not issecret(spellID) and GATHER_TRACK[spellID] then return true end
+    if type(name) ~= "string" or issecret(name) then return false end
+    return name == SpellName(2383) or name == SpellName(2580)
+end
+
 function ns.InstallHooks()
     for _, cat in ipairs(ns.CATEGORIES) do
         for _, spec in ipairs(cat.apis or {}) do
@@ -545,11 +578,12 @@ function ns.InstallHooks()
                 if tbl then
                     if not hooked[path] then
                         local catKey, cond = cat.key, spec.cond
-                        local ok = pcall(hooksecurefunc, tbl, key, function()
+                        local ok = pcall(hooksecurefunc, tbl, key, function(...)
                             if cond == "merchant" and not merchantOpen then return end
                             if cond == "opening" and not (trigTime[catKey] and GetTime() - trigTime[catKey] <= OPENING) then
                                 return
                             end
+                            if cond == "gatherTrack" and not TurnsOnGathering(...) then return end
                             pcall(OnApiCall, catKey, path)
                         end)
                         if ok then hooked[path] = catKey end
@@ -610,6 +644,10 @@ local function CompileRules()
             local rule = type(r) == "string" and { p = r } or r
             rule.cat = c.key
             rule.tok = LiteralToken(rule.p)
+            if rule.off and not rule.offSet then
+                rule.offSet = {}
+                for _, w in ipairs(rule.off) do rule.offSet[w] = true end
+            end
             tinsert(RULES, rule)
         end
     end
@@ -815,10 +853,16 @@ local function WalkSource(src)
                                         for j = 1, #cands do
                                             -- nonum: a number under that name is not the switch (TradeSkillMaster
                                             -- keeps a version number next to each setting, by the same name)
-                                            if CtxOK(cands[j], fr.ctx) and not (cands[j].nonum and type(v) == "number") then
+                                            local r = cands[j]
+                                            if CtxOK(r, fr.ctx) and not (r.nonum and type(v) == "number") then
                                                 ref = ref or { label = src.label, keys = KeysOf(fr, k), field = field,
                                                     bool = field ~= nil or type(v) == "boolean" }
-                                                AddSetting(fr.owner or src.addon, cands[j].cat, where, vtxt, on, ref)
+                                                -- off: a choice that means the feature is off (TrackByTarget "keep")
+                                                local isOn = on
+                                                if r.offSet and type(v) == "string" and r.offSet[v:lower()] then
+                                                    isOn = false
+                                                end
+                                                AddSetting(fr.owner or src.addon, r.cat, where, vtxt, isOn, ref)
                                             end
                                         end
                                     end
@@ -1353,6 +1397,15 @@ function ns.FinishScan()
 end
 
 ------------------------------------------------------------------------------------------------ analysis
+-- When an addon last did it on its own (AddonOverlapDB.seen[...].addons[addon]), nil when not known. Before 1.5.2
+-- only `last` was kept, also set by a call on your click: it tells only for an addon never seen on your click.
+function ns.LastAuto(rec)
+    if type(rec) ~= "table" then return nil end
+    if rec.lastAuto then return rec.lastAuto end
+    if (rec.manual or 0) == 0 then return rec.last end
+    return nil
+end
+
 local RANK = { conflict = 1, maybe = 2, single = 3, none = 4 }
 
 local function Group(list)
@@ -1457,11 +1510,13 @@ function ns.Analyze()
                 db.offSeen[offKey] = nil
             end
             local acted = e.action and (e.action.auto or 0) > 0
-            if acted and e.change and (e.action.last or 0) <= e.change.when then
+            -- (when it last did it on its own: a click of yours it answered later doesn't make that new)
+            local autoAt = acted and ns.LastAuto(e.action) or 0
+            if acted and e.change and autoAt <= e.change.when then
                 acted = false
                 e.stale = true
             end
-            if acted and e.offSince and (e.action.last or 0) <= e.offSince then
+            if acted and e.offSince and autoAt <= e.offSince then
                 acted = false
                 e.stale = true
             end
@@ -1528,8 +1583,8 @@ function ns.InitDB()
     local db = AddonOverlapDB
     db.seen = db.seen or {}
     db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when }
-    db.muted = db.muted or {}
-    db.offSeen = db.offSeen or {} -- [addon|category] = when a scan first found its switch off in its own options -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
+    db.muted = db.muted or {} -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
+    db.offSeen = db.offSeen or {} -- [addon|category] = when a scan first found its switch off in its own options
     db.collapsed = db.collapsed or {} -- cards folded in the window to their heading: [category] = true
     db.opts = db.opts or {}
     if db.opts.onlyDup == nil then db.opts.onlyDup = true end

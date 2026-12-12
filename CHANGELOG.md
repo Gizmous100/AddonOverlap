@@ -1,5 +1,12 @@
 # Addon Overlap
 
+## 1.5.2
+
+- **New category: Find Herbs and Find Minerals turned on by themselves**, 85 in all. The game keeps one tracking on at a time. TheSentenced turns gathering back on every 15 seconds and after each fight. TrackByTarget turns it back on after a fight. Each undoes the other's switch and the tracking you picked. Addon Overlap flags them in two cases:
+  - two addons are seen turning on Find Herbs or Find Minerals by themselves. Another tracking (Track Beasts, the town's) doesn't count, and neither does the game's own tracking menu or an addon's button you click, such as Mastercraft's "Turn on";
+  - their own switch is on. TheSentenced's "Automatyczne tropienie" gets a **Turn off** once it is saved in its settings; until then, and for TrackByTarget's "After the fight", the row says where it is.
+- **Fixed: a conflict stayed after you turned the switch off in the addon's own options.** Your click that the addon answered later (it looted the item you clicked) made its old automatic actions look new, so the row said "still does it on its own". Now only what the addon does by itself after the switch is off counts. The date on the row is the last time it did it by itself.
+
 ## 1.5.1
 
 - **Fold the cards.** A click on a card's heading folds the card to that one line, with the number of addons, and another click unfolds it. **Collapse all** / **Expand all** at the top folds or unfolds every card. The window remembers which cards are folded. **Copy as text** still includes every row.

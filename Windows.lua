@@ -226,7 +226,7 @@ local function Note(cat, addon, sample)
         s.addons[addon] = e
     end
     e.auto = (e.auto or 0) + 1
-    e.last = now
+    e.last, e.lastAuto = now, now
     e.api = sample
     e.kind = "window"
     -- two addons seen showing the same thing: say so once

@@ -375,7 +375,7 @@ local function Record(catKey, owners, samples, unitName, key, subject)
             s.addons[o] = e
         end
         e.auto = (e.auto or 0) + 1
-        e.last = now
+        e.last, e.lastAuto = now, now
         e.api = unitName .. ": " .. (samples[o] or "?")
     end
     local distinct = Distinct(owners)

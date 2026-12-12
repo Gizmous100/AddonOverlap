@@ -23,15 +23,16 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 84 categories:
+Addon Overlap checks 85 categories:
 
-- **Automatic actions (27).** Things addons do on their own:
+- **Automatic actions (28).** Things addons do on their own:
   - selling grey items, repairing gear;
   - accepting and turning in quests, gossip options;
   - group invites, summons, resurrection, role checks;
   - loot, loot rolls, bind confirmations;
   - duels and guild invites, cinematics;
   - scanning the auction house when it opens;
+  - turning on Find Herbs or Find Minerals on the minimap;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
 - **Similar modules and windows (57).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling), gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
 
