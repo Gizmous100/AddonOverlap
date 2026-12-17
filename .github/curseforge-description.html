@@ -43,6 +43,7 @@
 <li><strong>Weak hints (optional).</strong> Which game events an addon listens to. Off by default.</li>
 </ol>
 <p><strong>CONFLICT:</strong> at least two different addons were seen doing it, or have it switched on. <strong>POSSIBLE</strong> / <strong>SIMILAR:</strong> several addons only mention it.</p>
+<p><strong>After an update</strong> of Addon Overlap the list starts again: what the older version saw is cleared, because the new one may judge it differently. Conflicts from settings show at the first scan; the others come back when the addons do it again. Muted and dismissed cards, and the switches it turned off, stay.</p>
 
 <h2>Quest marks on nameplates</h2>
 <p>Out of combat, it checks the visible nameplates and finds which addon drew each quest icon or progress text such as "7/8". It flags:</p>
@@ -80,7 +81,7 @@
 
 <h2>Fix it from the window</h2>
 <ul>
-<li><strong>Turn off</strong> switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. <strong>Undo</strong> turns it back on.</li>
+<li><strong>Turn off</strong> switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. <strong>Undo</strong> turns it back on. The card stays in the list so Undo stays at hand: marked <strong>OK</strong> when one addon still does it, <strong>TURNED OFF</strong> when none does.</li>
 <li><strong>Options / Choose…</strong> appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.</li>
 <li><strong>No Turn off?</strong> When the setting is still at its default (so it isn't saved), or the addon has no switch for it, the row names the addon's own option, for example <code>/ofa &gt; Tooltips &gt; Items &gt; "Skill needed on herbs and ore"</code>, and <strong>Options</strong> opens that addon's options. A row says so when only Disable stops an addon.</li>
 <li><strong>Switched off in the addon's own options?</strong> That counts too, at the next scan (opening the window, or <strong>Scan again</strong>), when Addon Overlap knows the switch. What the addon showed before no longer counts. If it shows the feature again, it counts again.</li>
@@ -92,6 +93,7 @@
 <ul>
 <li><strong>Fold the cards.</strong> Click a card's heading to fold it to one line, and click again to unfold it. <strong>Collapse all</strong> / <strong>Expand all</strong> fold or unfold every card. The window remembers which cards are folded.</li>
 <li><strong>Mute chat.</strong> To keep a conflict on purpose, click <strong>Mute chat</strong> on its card. Addon Overlap stops writing about it in chat, including the summary at login, but the window still lists it. If another addon starts doing the same thing, you get a message again. <code>/overlap quiet</code> turns off all chat messages.</li>
+<li><strong>Dismiss.</strong> To take a conflict out of the list, one you checked or one that is a mistake, click <strong>Dismiss</strong> on its card. It moves to the bottom of the window, grayed, and leaves the counts and the chat. <strong>Restore</strong> puts it back. It also comes back by itself when another addon starts doing the same thing.</li>
 </ul>
 
 <h2>Commands</h2>
@@ -109,6 +111,7 @@
 <tr><td><code>/overlap quiet</code></td><td>chat messages on or off</td></tr>
 <tr><td><code>/overlap keys</code></td><td>watching key presses on or off</td></tr>
 <tr><td><code>/overlap minimap</code></td><td>minimap button on or off</td></tr>
+<tr><td><code>/overlap report</code></td><td>every conflict with all its evidence, as text for a bug report</td></tr>
 <tr><td><code>/overlap reset</code></td><td>clear the recorded actions</td></tr>
 <tr><td><code>/overlap help</code></td><td>list the commands</td></tr>
 </tbody>
@@ -123,7 +126,7 @@
 </ul>
 
 <h2>Reporting a problem</h2>
-<p>In the addon window, click <strong>Copy as text</strong>, press Ctrl+C and paste the text into a <a href="https://github.com/Gizmous100/AddonOverlap/issues">GitHub issue</a>, with a screenshot. Depending on the problem, also add:</p>
+<p>In the addon window, click <strong>Copy report</strong> (or type <code>/overlap report</code>), press Ctrl+C and paste the text into a <a href="https://github.com/Gizmous100/AddonOverlap/issues">GitHub issue</a>, with a screenshot. The report lists every conflict with its evidence: the addons' versions, what each was seen doing and when, its settings, and what was turned off. Depending on the problem, also add:</p>
 <ul>
 <li>nameplates: the output of <code>/overlap plates</code> over the mob;</li>
 <li>tooltips: <code>/overlap tips</code> after hovering the node or the item;</li>

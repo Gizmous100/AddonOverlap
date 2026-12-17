@@ -322,6 +322,36 @@ local function TipTitle(tip)
     end
 end
 
+-- A broker launcher another addon shows (EllesmereUIDataBars' bar, a minimap button collector): the button is the
+-- host's, the feature its tooltip names is the addon's that made the launcher ("DungeonJournal" is
+-- ForeverDungeonJournal's, "What can I train?" WhatsTraining's). nil when no launcher has this text.
+local function BrokerOwner(text)
+    local LS = rawget(_G, "LibStub")
+    if type(LS) ~= "table" or type(LS.GetLibrary) ~= "function" then return nil end
+    local ok, ldb = pcall(LS.GetLibrary, LS, "LibDataBroker-1.1", true)
+    if not ok or type(ldb) ~= "table" or type(ldb.DataObjectIterator) ~= "function" then return nil end
+    local low = text:lower()
+    local found
+    pcall(function()
+        for name, obj in ldb:DataObjectIterator() do
+            if type(name) == "string" and type(obj) == "table" then
+                local hit = name:lower() == low
+                for _, k in ipairs({ "label", "text" }) do
+                    local v = obj[k]
+                    if type(v) == "string" and not issecret(v) and ns.strip(v):lower() == low then hit = true end
+                end
+                if hit then
+                    local toc = obj.tocname
+                    found = type(toc) == "string" and ns.inventory.byName[toc] and toc or ByName(name)
+                        or ns.MapName(name)
+                    if found then return end
+                end
+            end
+        end
+    end)
+    return found
+end
+
 -- The tooltip of an addon's button or tab: its title names a feature ("Trainer: next spells"). The game's tooltip,
 -- or one an addon made for itself (What's Training?'s "What can I train?" on its spellbook tab).
 local lastTip
@@ -338,11 +368,36 @@ local function OnTip(tip)
     local where = PlaceOf(owner, GameWindows())
     local cat, shown = Match(text, where)
     if not cat then return end
-    -- the addon that made the button, else the addon whose code shows the tooltip (a tab of the game's own kind)
-    local who = Owner(owner) or ns.CallerFromStack(debugstack(2, 20, 0) or "")
+    -- the addon whose launcher it is, else the addon that made the button, else the addon whose code shows the
+    -- tooltip (a tab of the game's own kind)
+    local who = BrokerOwner(shown) or Owner(owner) or ns.CallerFromStack(debugstack(2, 20, 0) or "")
     if not who then return end
     lastTip = { who = who, text = shown, cat = cat, where = where }
     Note(cat, who, ('button%s: "%s"'):format(where and (" in " .. where) or "", shown))
+end
+
+-- What was recorded under older rules, checked under today's (once a session, after the first scan): a heading that
+-- no longer names its feature ("Dungeons and raids"), or a button that is another addon's launcher, goes. Returns
+-- the addons dropped, as "category|addon".
+function W.Recheck()
+    local gone = {}
+    for _, cat in ipairs(ns.CATEGORIES) do
+        local s = cat.win and ns.db.seen[cat.key]
+        for name, rec in pairs(s and s.addons or {}) do
+            local api = rec.api
+            local text = rec.kind == "window" and type(api) == "string" and api:match('"(.*)"$')
+            if type(api) == "string" and text then
+                local where = api:match('^in (.-): "') or api:match('^button in (.-): "')
+                local now = Match(text, where)
+                local launcher = api:find("^button") and BrokerOwner(text)
+                if now ~= cat or (launcher and launcher ~= name and not ns.Related(launcher, name)) then
+                    s.addons[name] = nil
+                    gone[#gone + 1] = cat.key .. "|" .. name
+                end
+            end
+        end
+    end
+    return gone
 end
 
 do

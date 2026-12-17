@@ -49,6 +49,8 @@ Each hit carries its evidence, strongest first:
 
 **CONFLICT:** at least two different addons were seen doing it, or have it switched on. **POSSIBLE** / **SIMILAR:** several addons only mention it.
 
+**After an update** of Addon Overlap the list starts again: what the older version saw is cleared, because the new one may judge it differently. Conflicts from settings show at the first scan; the others come back when the addons do it again. Muted and dismissed cards, and the switches it turned off, stay.
+
 **Nameplates.** Out of combat, it checks the visible nameplates and finds which addon drew each quest icon or progress text such as "7/8". It flags:
 - quest marks drawn by two addons over one mob;
 - the very same icon drawn twice.
@@ -65,7 +67,7 @@ Each hit carries its evidence, strongest first:
 
 Each addon row has buttons:
 
-- **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. **Undo** turns it back on.
+- **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. **Undo** turns it back on. The card stays in the list so Undo stays at hand: marked **OK** when one addon still does it, **TURNED OFF** when none does.
 - When there is no Turn off (the setting is still at its default, so it isn't saved, or the addon has no switch for it), the row names the other addon's own option, for example `/ofa > Tooltips > Items > "Skill needed on herbs and ore"`, and an **Options** button opens that addon's options. A row says so when an addon has no switch at all and only Disable stops it.
 - A feature you turn off in the addon's own options counts as off at the next scan (opening the window, or **Scan again**), when Addon Overlap knows that switch. What the addon showed before no longer counts, as after **Turn off**. If the addon shows it again, it counts again.
 - **Options** / **Choose…** appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.
@@ -74,6 +76,8 @@ Each addon row has buttons:
 To shorten the list, click a card's heading: the card folds to that one line, and another click unfolds it. **Collapse all** folds every card at once, and **Expand all** unfolds them again. The window remembers which cards are folded. **Copy as text** always includes every row.
 
 To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap then stops writing about it in chat, including the summary at login, but the window still lists it. If another addon starts doing the same thing, you get a message again. **Unmute chat** turns the messages back on. To turn off all chat messages, use `/overlap quiet`.
+
+To take a conflict out of the list, click **Dismiss** on its card: for one you checked and keep on purpose, or one that is a mistake. The card moves to the bottom of the window, grayed, and leaves the counts and the chat. **Restore** puts it back. It also comes back by itself when another addon starts doing the same thing.
 
 ## Commands
 
@@ -88,6 +92,7 @@ To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap th
 | `/overlap quiet` | chat messages on or off |
 | `/overlap keys` | watching key presses on or off |
 | `/overlap minimap` | minimap button on or off |
+| `/overlap report` | every conflict with all its evidence, as text for a bug report |
 | `/overlap reset` | clear the recorded actions |
 | `/overlap help` | list the commands |
 
@@ -99,7 +104,7 @@ To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap th
 
 ## Reporting a problem
 
-Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and paste the text into the issue, with a screenshot. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node or the item; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open.
+Open an issue. In the addon window, click **Copy report** (or type `/overlap report`), press Ctrl+C and paste the text into the issue, with a screenshot. The report lists every conflict with its evidence: the addons' versions, what each was seen doing and when, its settings, and what was turned off. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node or the item; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open.
 
 ## Files
 
@@ -107,7 +112,7 @@ Open an issue. In the addon window, click **Copy as text**, press Ctrl+C and pas
 |---|---|
 | `Categories.lua` | the categories: names, setting-name patterns, description keywords, hooked functions |
 | `Core.lua` | hooks, the settings scan, grouping of packages, analysis, Turn off / Disable, slash commands |
-| `UI.lua` | the main window, confirm dialogs, Copy as text |
+| `UI.lua` | the main window, confirm dialogs, Copy as text, Copy report |
 | `Plates.lua` | the nameplate check and `/overlap plates` |
 | `Tooltips.lua` | the herb and ore tooltip check, the repeated lines on item tooltips, and `/overlap tips` |
 | `Windows.lua` | window headings and button tooltips, and `/overlap windows` |

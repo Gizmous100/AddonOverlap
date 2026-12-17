@@ -10,6 +10,7 @@ local frame, content, scroll, infoFS, reloadBtn, helpBtn, foldBtn
 local chips = {}
 local fsPool, texPool, btnPool = {}, {}, {}
 local nFs, nTex, nBtn = 0, 0, 0
+local dimCard = false -- drawing a dismissed card: its text and fields grayed
 local copyFrame, copyBox
 
 ------------------------------------------------------------------------------------------------ colors
@@ -21,6 +22,7 @@ local STATUS = {
     maybe = { label = "POSSIBLE", hex = "ffa31f", rgb = { 1, 0.64, 0.12 } },
     similar = { label = "SIMILAR", hex = "ffd24d", rgb = { 1, 0.82, 0.3 } },
     single = { label = "OK", hex = "5ad75a", rgb = { 0.35, 0.84, 0.35 } },
+    off = { label = "TURNED OFF", hex = "8c8c8c", rgb = GRAY },
     none = { label = "WEAK HINT", hex = "8c8c8c", rgb = GRAY },
 }
 local ICON = {
@@ -28,6 +30,7 @@ local ICON = {
     maybe = "|TInterface\\COMMON\\Indicator-Yellow:14:14|t",
     similar = "|TInterface\\COMMON\\Indicator-Yellow:14:14|t",
     single = "|TInterface\\COMMON\\Indicator-Green:14:14|t",
+    off = "|TInterface\\COMMON\\Indicator-Gray:14:14|t",
     none = "|TInterface\\COMMON\\Indicator-Gray:14:14|t",
 }
 
@@ -86,6 +89,9 @@ local LEGEND = table.concat({
     "|cffffffffStatus|r",
     "    |cffff5c5cCONFLICT|r — at least two different addons really do this: turn the feature off in one of them.",
     "    |cffffa31fPOSSIBLE|r / |cffffd24dSIMILAR|r — several addons have this feature or module: check their settings.",
+    "    |cff5ad75aOK|r / |cff8c8c8cTURNED OFF|r — one addon or none does it now; listed because Addon Overlap turned it "
+        .. "off in one of them, for Undo.",
+    "    |cff8c8c8cWEAK HINT|r — no addon does it now; at most one listens to its game events (only with \"Weak hints\").",
     "",
     "|cffffffffThe lines under an addon|r",
     "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
@@ -101,6 +107,11 @@ local LEGEND = table.concat({
     "    |cffffd200Choose…|r — another addon decides it for this one: open that one.",
     "    |cffff7373Disable|r — turn the whole addon off (after /reload).   Everything can be undone here.",
     "    |cffffd200Mute chat|r — on a conflict you keep on purpose: no chat messages about it, it stays listed here.",
+    "    |cffffd200Dismiss|r — a conflict you checked and don't need in the list: it moves to the bottom, grayed, out "
+        .. "of the counts and the chat. |cffffd200Restore|r puts it back; it also comes back by itself when another "
+        .. "addon starts doing it too.",
+    "    |cffffd200Copy report|r — every conflict with all its evidence and the addons' versions, as text to paste "
+        .. "into a bug report.",
     "    |cffffd200Collapse all|r / |cffffd200Expand all|r — fold every card to its heading. A click on a heading "
         .. "folds or unfolds that card alone.",
     "",
@@ -122,6 +133,10 @@ local SECTIONS = {
       sub = "Features more than one addon has: bags, quest trackers, journals, nameplate marks, tooltip lines…",
       empty = "No similar modules." },
 }
+
+-- at the bottom of the list: the conflicts you dismissed
+local DISMISSED = { title = "DISMISSED",
+    sub = "Conflicts you put aside, grayed. Each comes back by itself when another addon starts doing it too." }
 
 local CHIPS = {
     { key = "conflict", status = "conflict", label = "Conflicts",
@@ -444,8 +459,9 @@ local function EntryParts(e, opts, cat)
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
     elseif e.offSince and e.stale then
-        parts[#parts + 1] = { text = ("|cff5ad75aturned off in its own options (found off %s)|r"):format(
-            Date(e.offSince)) }
+        -- offVia: the switch is in another module of its package (EllesmereUIQoL goes by EllesmereUI's)
+        parts[#parts + 1] = { text = ("|cff5ad75aturned off in %s options (found off %s)|r"):format(
+            e.offVia and (e.offVia .. "'s") or "its own", Date(e.offSince)) }
     end
     if act and (act.auto or 0) > 0 and e.stale then
         parts[#parts + 1] = { text = (plates and "|cff8c8c8cseen %d× before that|r"
@@ -529,8 +545,21 @@ local function CatBlock(r, opts, full)
     local folded = not full and ns.db.collapsed[cat.key] == true
     local label = r.status
     if label == "maybe" and cat.kind == "feature" then label = "similar" end
+    -- listed because Addon Overlap turned something off in it (for Undo), also with "Only duplicates": one addon or
+    -- none left doing it. With none left it is no weak hint either.
+    local undoNote
+    if r.touched and not r.dismissed then
+        if label == "none" then
+            label = "off"
+            undoNote = "No addon does it now. It stays listed for Undo: Addon Overlap turned it off here."
+        elseif label == "single" then
+            undoNote = "Only one addon does it now. It stays listed for Undo: Addon Overlap turned it off in another."
+        end
+    end
     local st = STATUS[label] or STATUS.none
-    local head = ICON[label] .. "  |cff" .. st.hex .. st.label .. "|r    |cffffffff" .. cat.name .. "|r"
+    local hex, icon, nameHex = st.hex, ICON[label], "ffffff"
+    if r.dismissed then hex, icon, nameHex = STATUS.none.hex, ICON.none, "a0a0a0" end
+    local head = icon .. "  |cff" .. hex .. st.label .. "|r    |cff" .. nameHex .. cat.name .. "|r"
     local count = r.n >= 2 and ("%d %s"):format(r.n, ns.Plural(r.n, "addon", "addons")) or nil
     -- when two addons were caught at it together: who (red), then when and where (gray), on two short lines
     local clash, clashWhen
@@ -566,11 +595,32 @@ local function CatBlock(r, opts, full)
                 :format(cat.name, table.concat(r.who, " + ")))
         end }
     end
+    -- (no conflict left: a chat mute on it doesn't matter, the Unmute chat button stays)
+    if undoNote then muteNote = "|cff8c8c8c" .. undoNote .. "|r" end
+    -- put aside (AddonOverlapDB.dismissed): no Mute chat, it is quiet anyway; Restore instead of Dismiss
+    local dismiss
+    if r.dismissed then
+        mute = nil
+        muteNote = ("|cff8c8c8cDismissed (%s). It comes back when another addon starts doing it too.|r")
+            :format(Date(ns.DismissedSince(cat.key)))
+        dismiss = { "Restore", "Put it back in the list, with the counts and the chat messages.", function()
+            ns.Restore(cat.key)
+            ns.Print(("%s: back in the list."):format(cat.name))
+        end }
+    elseif r.status == "conflict" or r.status == "maybe" then
+        dismiss = { "Dismiss", "You checked it and don't need it in the list (you keep it on purpose, or it is a "
+            .. "mistake)? It moves to the bottom of the list, grayed, out of the counts and the chat.\n\nIt comes back "
+            .. "by itself when another addon starts doing it too. Restore puts it back at once.\n\n|cff8c8c8cA mistake? "
+            .. "Copy report, at the top, gives the text for a bug report.|r", function()
+            ns.Dismiss(cat.key, r.addons)
+            ns.Print(("%s: dismissed. It is at the bottom of /overlap."):format(cat.name))
+        end }
+    end
     local rows = { {
-        kind = "head", status = label, head = FOLD_ICON[folded] .. " " .. head, count = count, catKey = cat.key,
-        folded = folded,
+        kind = "head", status = r.dismissed and "none" or label, head = FOLD_ICON[folded] .. " " .. head,
+        count = count, catKey = cat.key, folded = folded, dim = r.dismissed,
         clash = clash and ("|cffff7070" .. clash .. "|r\n|cff9a9a9a" .. clashWhen .. "|r"),
-        mute = mute, muteNote = muteNote,
+        mute = mute, muteNote = muteNote, dismiss = dismiss,
         text = head .. (count and ("  |cff8c8c8c(" .. count .. ")|r") or "")
             .. (clash and ("\n         |cffff7070" .. clash .. " — " .. clashWhen .. "|r") or "")
             .. (muteNote and ("\n         " .. muteNote) or ""),
@@ -597,7 +647,7 @@ local function CatBlock(r, opts, full)
                 local name, parts = EntryParts(e, opts, cat)
                 if name then
                     local row = { kind = "entry", entry = true, first = first, name = name, parts = parts,
-                        actions = Actions(e, cat) }
+                        actions = not r.dismissed and Actions(e, cat) or nil }
                     rows[#rows + 1] = row
                     if first then headRow = row end
                     first = false
@@ -642,6 +692,7 @@ function UI.BuildBlocks(full)
         return blocks
     end
     -- one section: the results `take` picks, or its empty text
+    -- (no emptyText: the section is left out when nothing is in it)
     local function Section(sec, take, emptyText)
         local secBlock = { kind = "section", sub = sec.sub }
         blocks[#blocks + 1] = secBlock
@@ -658,23 +709,26 @@ function UI.BuildBlocks(full)
             end
         end
         secBlock.text = sec.title .. (shown > 0 and ("  |cff8c8c8c(%d)|r"):format(shown) or "")
-        if shown == 0 then blocks[#blocks + 1] = { kind = "empty", text = emptyText } end
+        if shown == 0 then
+            if emptyText then blocks[#blocks + 1] = { kind = "empty", text = emptyText } else blocks[#blocks] = nil end
+        end
     end
 
     local conflicts = {}
     Section(CONFLICTS, function(r, key)
-        if r.status ~= "conflict" then return false end
+        if r.status ~= "conflict" or r.dismissed then return false end
         conflicts[key] = true
         return true
     end, CONFLICTS.empty)
     for _, sec in ipairs(SECTIONS) do
         Section(sec, function(r, key)
-            if key ~= sec.key or r.status == "conflict" then return false end
+            if key ~= sec.key or r.status == "conflict" or r.dismissed then return false end
             local show = r.status == "maybe" or r.touched or not opts.onlyDup
             if show and r.status == "none" and not opts.weak and not r.touched then show = false end
             return show
         end, conflicts[sec.key] and "Nothing else here: its conflicts are at the top." or sec.empty)
     end
+    Section(DISMISSED, function(r) return r.dismissed end, nil)
     return blocks
 end
 
@@ -684,6 +738,7 @@ function UI.PlainText()
     if s then
         out[#out + 1] = ("Addons: %d installed, %d enabled · Conflicts: %d · Possible: %d · Similar modules: %d")
             :format(s.installed, s.enabled, s.conflict, s.maybe, s.similar)
+            .. ((s.dismissed or 0) > 0 and (" · Dismissed: %d"):format(s.dismissed) or "")
     end
     for _, b in ipairs(UI.BuildBlocks(true)) do
         if b.kind == "section" or b.kind == "head" then
@@ -693,6 +748,106 @@ function UI.PlainText()
             out[#out + 1] = ns.strip(b.text)
         end
     end
+    return table.concat(out, "\n")
+end
+
+------------------------------------------------------------------------------------------------ report
+-- Every conflict with all its evidence, as text for a bug report: the addons' versions, what each was seen doing (how
+-- often, on its own or on your click, when), its settings, what was turned off and since when. In a code block, so it
+-- keeps its lines when pasted into a chat or an issue. No character or realm names but those in setting paths.
+local function Stamp(ts)
+    return type(ts) == "number" and date("%Y-%m-%d %H:%M", ts) or "-"
+end
+
+function UI.ReportText()
+    if ns.inventory then ns.Analyze() end
+    local out = { "```" }
+    local function add(line) out[#out + 1] = line end
+    local build = rawget(_G, "GetBuildInfo")
+    local gameVer, gameBuild, toc
+    if build then
+        local v, b, _, t = build()
+        gameVer, gameBuild, toc = v, b, t
+    end
+    local locale = rawget(_G, "GetLocale")
+    add(("Addon Overlap %s report · %s"):format(ns.Version(ADDON_NAME) or "?", Stamp(time())))
+    add(("Game %s (build %s, interface %s) · locale %s"):format(tostring(gameVer or "?"), tostring(gameBuild or "?"),
+        tostring(toc or "?"), locale and tostring(locale()) or "?"))
+    local s = ns.summary
+    if s then
+        add(("Addons: %d installed, %d enabled · Conflicts: %d · Possible: %d · Similar: %d · Dismissed: %d")
+            :format(s.installed, s.enabled, s.conflict, s.maybe, s.similar, s.dismissed or 0))
+    end
+    add(("Actions recorded since %s · last scan %s"):format(Stamp(ns.db.since), Stamp(ns.lastScan)))
+    -- the window's filters: "Disabled addons" adds their rows below, "Weak hints" the events they listen to
+    local o = ns.db.opts
+    add(("Shown: only duplicates %s · weak hints %s · disabled addons %s"):format(o.onlyDup and "on" or "off",
+        o.weak and "on" or "off", o.disabled and "on" or "off"))
+    local res = ns.results
+    local list = {}
+    for _, key in ipairs({ "auto", "feature" }) do
+        for _, r in ipairs(res and res[key] or {}) do
+            if r.status == "conflict" or r.status == "maybe" then list[#list + 1] = r end
+        end
+    end
+    -- conflicts, then possible / similar, then the dismissed ones
+    local function rank(r) return r.dismissed and 3 or r.status == "conflict" and 1 or 2 end
+    table.sort(list, function(x, y)
+        if rank(x) ~= rank(y) then return rank(x) < rank(y) end
+        return x.cat.order < y.cat.order
+    end)
+    if #list == 0 then
+        add("")
+        add(res and "No conflicts." or "No results yet: the first scan is still running.")
+    end
+    for _, r in ipairs(list) do
+        local cat = r.cat
+        local label = r.status == "conflict" and "CONFLICT" or cat.kind == "auto" and "POSSIBLE" or "SIMILAR"
+        add("")
+        add(("=== %s%s · %s [%s] ==="):format(label,
+            r.dismissed and (" (dismissed " .. Stamp(ns.DismissedSince(cat.key)) .. ")") or "", cat.name, cat.key))
+        if r.mute then add(("chat muted %s (%s)"):format(Stamp(ns.MutedSince(cat.key)), r.mute)) end
+        local seen = r.seen
+        if seen and (seen.clash or 0) > 0 then
+            add(("together %d×: %s · last %s%s"):format(seen.clash, seen.clashWith or "?", Stamp(seen.clashAt),
+                seen.clashSample and (" · " .. seen.clashSample) or ""))
+        end
+        for _, g in ipairs(r.groups) do
+            for i, e in ipairs(g) do
+                local a = e.a
+                local head = { (i == 1 and "- " or "  + ") .. a.name .. " " .. (ns.Version(a.name) or "?"),
+                    "level " .. e.level }
+                if not a.enabled then head[#head + 1] = "disabled" end
+                if a.pendingOff then head[#head + 1] = "off after a reload" end
+                if e.stale then head[#head + 1] = "what it did is from before it was turned off" end
+                if e.change then head[#head + 1] = "turned off here " .. Stamp(e.change.when) end
+                if e.offSince then
+                    head[#head + 1] = ("found off in %s options %s"):format(e.offVia and (e.offVia .. "'s") or "its own",
+                        Stamp(e.offSince))
+                end
+                local manager = a.enabled and not a.pendingOff and ns.ManagerOf(a.name, cat.key)
+                if manager then head[#head + 1] = "chosen in " .. manager end
+                add(table.concat(head, " · "))
+                local act = e.action
+                if act then
+                    add(("    %s %s · on its own %d× (last %s) · on your click %d× · last of all %s"):format(
+                        act.kind == "window" and "seen:" or "action:", tostring(act.api or "?"), act.auto or 0,
+                        Stamp(ns.LastAuto(act)), act.manual or 0, Stamp(act.last)))
+                end
+                for _, st in ipairs(e.settings or {}) do
+                    -- a choice or a number ("none", "full", 15): how it counts
+                    local how = (st.v ~= "on" and st.v ~= "off") and (st.on and " (on)" or " (off)") or ""
+                    add(("    setting: %s = %s%s"):format(st.path, st.v, how))
+                end
+                for _, c in ipairs(e.change and e.change.list or {}) do
+                    add("    turned off here: " .. tostring(c.path))
+                end
+                if e.meta then add("    description: " .. tostring(e.meta)) end
+                if e.events then add("    listens to: " .. table.concat(e.events, ", ")) end
+            end
+        end
+    end
+    add("```")
     return table.concat(out, "\n")
 end
 
@@ -808,12 +963,19 @@ local function Create()
     scanBtn:SetPoint("TOPLEFT", 14, -98)
     local copyBtn = MakeButton(f, "Copy as text", 120, function() UI.ShowCopy() end)
     copyBtn:SetPoint("LEFT", scanBtn, "RIGHT", 8, 0)
+    local reportBtn = MakeButton(f, "Copy report", 110, function() UI.ShowCopy(UI.ReportText()) end)
+    reportBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
+    reportBtn:SetScript("OnEnter", function(self)
+        Tip(self, "Copy report", "Every conflict with all its evidence: the addons' versions, what each was seen doing "
+            .. "and when, its settings, what was turned off. Paste it into a bug report when a conflict is wrong.")
+    end)
+    reportBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     helpBtn = MakeButton(f, "Help", 100, function()
         ns.db.opts.help = not ns.db.opts.help
         UI.Refresh()
         if ns.db.opts.help and scroll then scroll:SetVerticalScroll(0) end
     end)
-    helpBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
+    helpBtn:SetPoint("LEFT", reportBtn, "RIGHT", 8, 0)
     -- every card folded to its heading, or (when one is folded) all unfolded again
     foldBtn = MakeButton(f, "Collapse all", 110, function()
         local c = ns.db.collapsed
@@ -892,6 +1054,7 @@ local function NextFS(font, x, y, w, text, justify, spacing)
         fsPool[nFs] = fs
     end
     fs:SetFontObject(FONT[font]())
+    fs:SetAlpha(dimCard and 0.5 or 1)
     fs:SetJustifyH(justify or "LEFT")
     fs:SetSpacing(spacing or 3)
     fs:SetNonSpaceWrap(false)
@@ -917,7 +1080,7 @@ local function NextTex(layer, x, y, w, h, rgb, a, sub)
         texPool[nTex] = t
     end
     t:SetDrawLayer(layer, sub or 0)
-    t:SetColorTexture(rgb[1], rgb[2], rgb[3], a)
+    t:SetColorTexture(rgb[1], rgb[2], rgb[3], dimCard and a * 0.5 or a)
     t:ClearAllPoints()
     t:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
     t:SetSize(w, h)
@@ -1093,6 +1256,7 @@ end
 
 function UI.Render(blocks)
     nFs, nTex, nBtn, nFold = 0, 0, 0, 0
+    dimCard = false
     UI.anyFolded = false -- (the Collapse all / Expand all button)
     local width = content:GetWidth() - 2
     local y = 4
@@ -1105,6 +1269,7 @@ function UI.Render(blocks)
         NextTex("BORDER", 0, card.top, 3, h, card.rgb, 0.9)
         y = y + CARD_GAP
         card = nil
+        dimCard = false
     end
 
     for i, b in ipairs(blocks) do
@@ -1124,18 +1289,27 @@ function UI.Render(blocks)
             y = y + 12
         elseif b.kind == "head" then
             card = { top = y, rgb = (STATUS[b.status] or STATUS.none).rgb }
+            dimCard = b.dim and true or false
             y = y + 12
-            -- the count on the right; the Mute chat button, when there is one, at the edge right of it
+            -- the count on the right; the Mute chat button, when there is one, at the edge right of it, and
+            -- Dismiss / Restore left of that
             local right = 110
-            if b.mute then
-                PlaceButton(b.mute, -(content:GetWidth() - width) - PAD_R, y - 3)
-                right = right + ACT_W + 8
+            local bx = -(content:GetWidth() - width) - PAD_R
+            local nHead = 0
+            for _, act in ipairs({ b.mute or false, b.dismiss or false }) do
+                if act then
+                    PlaceButton(act, bx, y - 3)
+                    bx = bx - ACT_W - ACT_GAP
+                    right = right + ACT_W + (nHead == 0 and 8 or ACT_GAP)
+                    nHead = nHead + 1
+                end
             end
             local h = NextFS("Head", PAD_X, y, width - PAD_X - PAD_R - right, b.head)
             NextFS("Small", width - PAD_R - right, y + 2, 110, b.count or "", "RIGHT")
-            y = y + math.max(h, b.mute and ACT_H - 3 or 0)
-            -- the heading line folds and unfolds the card (not over the Mute chat button)
-            FoldArea(b.catKey, card.top, width - (b.mute and PAD_R + ACT_W + 4 or 0), y + 6 - card.top)
+            y = y + math.max(h, nHead > 0 and ACT_H - 3 or 0)
+            -- the heading line folds and unfolds the card (not over its buttons)
+            FoldArea(b.catKey, card.top, width - (nHead > 0 and PAD_R + nHead * (ACT_W + ACT_GAP) or 0),
+                y + 6 - card.top)
             if b.folded then UI.anyFolded = true end
             if b.clash then
                 y = y + 4
@@ -1255,7 +1429,8 @@ function UI.Toggle()
 end
 
 ------------------------------------------------------------------------------------------------ copy window
-function UI.ShowCopy()
+-- `text`: what to show, else the list as plain text (Copy as text)
+function UI.ShowCopy(text)
     if not copyFrame then
         local f = CreateFrame("Frame", "AddonOverlapCopyFrame", UIParent, "BackdropTemplate")
         f:SetSize(760, 520)
@@ -1293,7 +1468,7 @@ function UI.ShowCopy()
         sf:SetScrollChild(eb)
         copyFrame, copyBox = f, eb
     end
-    copyBox:SetText(UI.PlainText())
+    copyBox:SetText(text or UI.PlainText())
     copyFrame:Show()
     copyBox:SetFocus()
     copyBox:HighlightText()

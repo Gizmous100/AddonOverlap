@@ -159,20 +159,23 @@ end
 ------------------------------------------------------------------------------------------------ item tooltips
 -- The kinds of lines addons write under an item, each with its category. A line is of a kind when its label (the left
 -- text) has one of `label`, or the whole line one of `text` (lowercase) or of `raw` (as written), and its label none
--- of `nots`; `digit`: it must have a number. The first kind that fits counts.
+-- of `nots`, its right text none of `nright`; `digit`: it must have a number. The first kind that fits counts.
 local ITEM_LINES = {
-    -- "Auction house 12g", "GoldScout AH (1h ago)", "Min Buyout", "Market value:", "Lowest AH price"
+    -- "Auction house 12g", "GoldScout AH (1h ago)", "Min Buyout", "Market value:", "Lowest AH price". Not a sum
+    -- weighed against it (Mastercraft's "Pays 1 more than the auction house" on a writ).
     { cat = "ahTips", digit = true,
       label = { "auction", "%f[%a]ah%f[%A]", "buyout", "market", "%f[%a]auc%f[%A]", "regional estimate" },
       nots = { "disenchant", "vendor", "craft", "cost", "profit", "deposit", "milling", "prospect", "sell price",
-               "purchase", "paid", "bought" } },
-    -- "Vendor 1g 17s", "Vendor Sell Price" (the game writes its own "Sell Price" too). Not what a vendor asks for it.
+               "purchase", "paid", "bought", " than " } },
+    -- "Vendor 1g 17s", "Vendor Sell Price" (the game writes its own "Sell Price" too). Not what a vendor asks for it,
+    -- nor who sells it (Mastercraft's "Vendor  Daniel Bartlett - Undercity, 9").
     -- The game's own "Sell Price: 1g 14s" is left out also when an addon draws it as text in its place (OnItemLine).
     { cat = "vendorTips", digit = true, label = { "vendor", "sell price", "sells? for" },
-      nots = { "vendor buy", "buy price", "buy from" } },
-    -- "Purchased 1 (12g 50s ...)", "Last Purchased 2 Days ago", "Last paid 12g 50s each"
+      nots = { "vendor buy", "buy price", "buy from" }, nright = { "%a %- %a" } },
+    -- "Purchased 1 (12g 50s ...)", "Last Purchased 2 Days ago", "Last paid 12g 50s each". Not a profit counted from
+    -- it (Mastercraft's "With what you paid  -1g 20s").
     { cat = "paidTips", digit = true, label = { "purchase", "%f[%a]paid%f[%A]", "%f[%a]bought%f[%A]", "avg buy" },
-      nots = { "vendor" } },
+      nots = { "vendor", "with what" } },
     -- "Inventory  Total: 1", "Gizmous  1 (Equipped: 1)", "Total owned: 1", "Equipped: 1", "Bags: 3"
     { cat = "ownedTips", digit = true,
       text = { "total owned", "^inventory", "total: ?%d", "equipped: ?%d", "%f[%a]bags?: ?%d", "%f[%a]bank: ?%d",
@@ -195,20 +198,58 @@ local function Has(s, list, plain)
     return false
 end
 
--- the kind of an item line, or nil
-local function KindOf(label, text)
+-- the kind of an item line, or nil. `right`: the line's right text, if it has one.
+local function KindOf(label, text, right)
     local hasDigit = text:find("%d") ~= nil
     local raw = text
     label, text = label:match("^%s*(.-)%s*$"):lower(), text:lower() -- (an icon before a label leaves a space)
     for _, k in ipairs(ITEM_LINES) do
         if (hasDigit or not k.digit)
             and ((k.label and Has(label, k.label)) or (k.text and Has(text, k.text)) or (k.raw and Has(raw, k.raw)))
-            and not Has(label, k.nots, true) then
+            and not Has(label, k.nots, true) and not (right and Has(right, k.nright)) then
             return k.cat
         end
     end
 end
 T.KindOf = KindOf -- (tests)
+
+-- What was recorded under older rules, checked under today's (once a session, after the first scan): an item line
+-- that is no longer of its kind (Mastercraft's "Pays 1 more than the auction house") goes. A record keeps
+-- "<item>: <line>", the line "<label>  <right text>"; an item's name can have ": " too, so every way of reading it is
+-- tried. Returns the addons dropped, as "category|addon".
+function T.Recheck()
+    local gone, cats = {}, {}
+    for _, k in ipairs(ITEM_LINES) do cats[k.cat] = true end
+    local function Fits(catKey, api)
+        local from = 1
+        while true do
+            local s, e = api:find(": ", from, true)
+            if not s then return false end
+            local line = api:sub(e + 1):match("^%s*(.-)%s*$")
+            -- a line with no right text is all label
+            if not line:find("  ", 1, true) and KindOf(line, line) == catKey then return true end
+            local at = 1
+            while true do
+                local a, b = line:find("  ", at, true)
+                if not a then break end
+                local right = line:sub(b + 1):match("^%s*(.-)$")
+                if KindOf(line:sub(1, a - 1), line, right) == catKey then return true end
+                at = b + 1
+            end
+            from = e + 1
+        end
+    end
+    for catKey in pairs(cats) do
+        local s = ns.db.seen[catKey]
+        for name, rec in pairs(s and s.addons or {}) do
+            if type(rec.api) == "string" and not Fits(catKey, rec.api) then
+                s.addons[name] = nil
+                gone[#gone + 1] = catKey .. "|" .. name
+            end
+        end
+    end
+    return gone
+end
 
 local function ItemTitle()
     local ok, name = pcall(tip.GetItem, tip)
@@ -251,7 +292,7 @@ local function OnItemLine(s, left, right)
     -- antiMoneyTaint): the game's line, not one more
     if l:lower():sub(1, #GAME_SELL) == GAME_SELL then return end
     local text = r and r ~= "" and (l .. "  " .. r) or l
-    local cat = KindOf(l, text)
+    local cat = KindOf(l, text, r)
     if not cat then return end
     local who = Writer()
     if not who then return end

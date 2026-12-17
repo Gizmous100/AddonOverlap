@@ -8,6 +8,8 @@
 --          cond = "gatherTrack": counts only when it turns on Find Herbs or Find Minerals (not another tracking).
 -- triggers events that open the moment for the action (a window shows). A call counts as yours (manual) only
 --          if a click / key / pad press happened after that event and right before the call.
+-- lag      seconds a call can come after your click and still be yours (default 0.35): an addon that waits for the
+--          server first (OneForAll's full bags helper loots your item once the one you destroyed is gone).
 -- hints    events whose listeners are shown as a weak hint.
 -- sv       setting names (lowercase, letters and digits only) in an addon's saved settings.
 --          { p = pattern, no = pattern the key must not match, ctx = {...} the parent path must contain one of,
@@ -15,7 +17,8 @@
 --          own name ("questiedbprofile/...", "azerothtaxidb"), so a bare "autoAccept" can be told apart.
 --          loud = true: counts even when its name sounds like it only tunes a feature ("tooltip"); nonum = true: a
 --          number under that name is not the switch. off = {...}: for a setting that holds a choice, the values
---          (lowercase) that mean the feature is off ("keep").
+--          (lowercase) that mean the feature is off ("keep"). master = true: the addon's main switch for it; off, the
+--          feature is off whatever its other settings say (Mastercraft's nodesWhen = "never").
 -- kw       patterns for the addon's name / title / notes (lowercase).
 -- nm       patterns for the addon's name or title alone (lowercase, "$" = its end): "EllesmereUIBags" -> "bags".
 -- nkw      patterns that, found in the name / title / notes, rule a kw or nm match out ("threat meter" for meters).
@@ -128,7 +131,7 @@ ns.CATEGORIES = {
     },
     {
         key = "loot", kind = "auto", name = "Fast / auto loot",
-        apis = { { "LootSlot" } },
+        apis = { { "LootSlot" } }, lag = 1.5,
         triggers = { "LOOT_READY", "LOOT_OPENED" }, hints = { "LOOT_READY" },
         sv = { "^fastloot", "^fasterloot", "^speedyloot", "^quickloot", "^instantloot", "^speedloot", "^lootfast" },
         kw = { "auto[%s%-]?loot", "faste?r? ?loot", "ludicrous speed", "instant loot", "quick ?loot", "speedy ?loot" },
@@ -285,7 +288,11 @@ ns.CATEGORIES = {
     { key = "questPlates", kind = "feature", name = "Quest marks on nameplates (icon, progress 7/8)", watch = "plates",
       sv = { "^plateicons$", "^nameplatequest", "^platequest", "^questplates?", "^questmarks?$",
              { p = "^nameplates?$", ctx = { "quest" } }, { p = "^nameplateenabled$", ctx = { "quest" } },
-             { p = "^questicons?$", ctx = { "plate" } }, { p = "^showquest", ctx = { "plate" } } },
+             { p = "^questicons?$", ctx = { "plate" } },
+             -- (not EllesmereUINameplates' showQuestObjectiveTypeIcon: one more small icon, the text shows without it;
+             -- its questTextSlot = "none" is what hides the text)
+             { p = "^showquest", ctx = { "plate" }, no = "objectivetype" },
+             { p = "^questtextslot$", ctx = { "ellesmereuinameplates" }, off = { "none" } } },
       kw = { "quest icons? on %a* ?nameplates", "quest marks? on", "nameplate quest", "quest progress on %a* ?nameplates",
              "quest objectives? on %a* ?nameplates", "on enemy nameplates" } },
     { key = "plateIcons", kind = "feature", name = "Same icon twice over one unit (nameplates)", watch = "plates" },
@@ -302,7 +309,10 @@ ns.CATEGORIES = {
       sv = { { p = "^showworldmap$", ctx = { "gathermate" } }, { p = "^showminimap$", ctx = { "gathermate" } },
              { p = "^worldmap$", ctx = { "gatherlite" } }, { p = "^minimap$", ctx = { "gatherlite" } },
              { p = "^mappinsworld$", ctx = { "thesentenced" } }, { p = "^mappinsmini$", ctx = { "thesentenced" } },
-             { p = "^nodesminimap$", ctx = { "mastercraft" } }, { p = "^nodesworldmap$", ctx = { "mastercraft" } } } },
+             { p = "^nodesminimap$", ctx = { "mastercraft" } }, { p = "^nodesworldmap$", ctx = { "mastercraft" } },
+             { p = "^nodeswhen$", ctx = { "mastercraft" }, off = { "never" }, master = true },
+             { p = "^gathernodes$", ctx = { "questtrackerpro" } }, { p = "^gatherworldmap$", ctx = { "questtrackerpro" } },
+             { p = "^gatherminimap$", ctx = { "questtrackerpro" } } } },
     -- OneForAll shows its own guild members and those who share through OpenMap; OpenMap shows them too
     { key = "mapGuild", kind = "feature", name = "Guild members and friends on the map (a dot where they stand)",
       watch = "map", weakSv = true,
@@ -398,7 +408,9 @@ ns.CATEGORIES = {
       nm = { "^tom ?tom$" } },
     { key = "gathering", kind = "feature", name = "Gathering nodes (herbs, ore)",
       kw = { "%f[%a]herbs?%f[%A]", "%f[%a]ores?%f[%A]", "gathering %a* ?nodes?", "gathering history", "gathering helper", "gathering routes?",
-             "gathering locations?", "gather ?mate", "gather ?lite", "mining nodes" } },
+             "gathering locations?", "gather ?mate", "gather ?lite", "mining nodes" },
+      -- the minimap tracking by that name is gatherTrack's (TrackByTarget "goes back to Find Herbs or Find Minerals")
+      nkw = { "find herbs", "find minerals" } },
     { key = "rotation", kind = "feature", name = "Rotation helper (next spell hint)",
       kw = { "rotation", "priority helper", "sequencer", "one[%s%-]button dps", "one[%s%-]button macro", "next ability" } },
     { key = "auction", kind = "feature", name = "Auction house: selling and prices",
@@ -408,7 +420,8 @@ ns.CATEGORIES = {
       kw = { "dungeon journal", "loot from the bosses", "bosses, loot", "boss, loot", "bosses and loot", "every dungeon",
              "dungeons, quests", "loot tables?", "atlas ?loot", "loot journal", "bosses drop" },
       nm = { "^dungeon ?journal$" },
-      win = { "^dungeon[%s%-]?journal$", "^dungeons? ?& ?raids$", "^dungeons and raids$", "^dungeon master$",
+      -- (not "Dungeons and raids": an option by that name is common, OpenMap's dungeon icons on the map)
+      win = { "^dungeon[%s%-]?journal$", "^dungeons? ?& ?raids$", "^dungeon master$",
               "^atlas ?loot", "^boss loot$", "^loot tables?$" } },
     { key = "instanceTracker", kind = "feature", name = "Dungeon run tracker (time, bosses, lockouts)",
       sv = { "^runtracker$", "^instancetracker$", "^dungeontracker$" },

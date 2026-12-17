@@ -1,5 +1,24 @@
 # Addon Overlap
 
+## 1.5.3
+
+- **New: Dismiss a conflict.** Each CONFLICT and POSSIBLE card has a **Dismiss** button, for a conflict you checked and keep on purpose, or one that is a mistake. The card moves to the bottom of the window, grayed, and leaves the counts and the chat. **Restore** puts it back. It also comes back by itself when another addon starts doing the same thing.
+- **New: Copy report** at the top of the window, or `/overlap report`. It gives every conflict with all its evidence as text to paste into a bug report: the addons' versions, what each was seen doing and when, its settings and how each one counts, what was turned off, and the window's filters.
+- **After an update the list starts again.** What the older version saw is cleared, because the new one may judge it differently. Conflicts from settings show at the first scan; the others come back when the addons do it again. Muted and dismissed cards, and the switches you turned off here, stay. This update from 1.5.2 clears it too.
+- **A card you turned something off in says so.** It stays in the list so **Undo** stays at hand, also with "Only duplicates": **OK** when one addon still does it, **TURNED OFF** when none does, with a note why it is listed. Before, a card where no addon did it any more said WEAK HINT, even with "Weak hints" off.
+- **Fewer false conflicts:**
+  - **Fast loot:** an addon that loots the item you clicked a moment later, once the server answers (OneForAll's full-bags helper), counts as your click.
+  - **Defaults are no switch.** NaowhForever writes its defaults at each login next to the setting it really uses, which put it in Fast loot and Auto-scan the auction house. Settings kept as defaults, presets or a record of which addon you picked for a feature no longer count.
+  - **A setting that says how often** (minutes, seconds, an interval) is no switch.
+  - **Auto-sell junk:** a module with no switch of its own goes by its package's. EllesmereUIQoL and EllesmereUIBags sell junk by EllesmereUI's switch: off there, it is off for them too.
+  - **Quest marks on nameplates:** EllesmereUINameplates' objective type icon is only one more small icon, not the quest text. Hiding its Quest Objective Text element now counts as off.
+  - **Herbs and ore on the map:** Mastercraft's "Show nodes: never" turns all its node pins off. QuestTrackerPro's gathering node switches are found.
+  - **Launcher buttons:** a minimap or data bar button shown by another addon (EllesmereUI's data bars) counts as the addon it opens, such as ForeverDungeonJournal or What's Training?.
+  - **Dungeon journal:** an option called "Dungeons and raids" (OpenMap's dungeon icons) is no journal.
+  - **Item tooltips:** Mastercraft's "Pays 1 more than the auction house" is no auction price, its "Vendor  <name> - <place>" (who sells it) is no vendor price, and "With what you paid" (a profit) is no price paid.
+  - **The map:** an icon it can't tell apart counts as a quest mark or a node only for an addon that draws those. RareScanner's and GatherMate2's pins are no quest marks.
+  - **Gathering nodes:** TrackByTarget is no gathering addon. "Find Herbs or Find Minerals" in its notes is the minimap tracking.
+
 ## 1.5.2
 
 - **New category: Find Herbs and Find Minerals turned on by themselves**, 85 in all. The game keeps one tracking on at a time. TheSentenced turns gathering back on every 15 seconds and after each fight. TrackByTarget turns it back on after a fight. Each undoes the other's switch and the tracking you picked. Addon Overlap flags them in two cases:

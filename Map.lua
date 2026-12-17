@@ -191,6 +191,28 @@ local function LookOf(icon)
     return "other"
 end
 
+-- What an addon is known to put on a map, from its description or its settings: "quest" (quest marks), "node"
+-- (herbs and ore), "rare" (rare mobs).
+local KNOWN = { quest = { "mapQuests", "questPlates", "questTracker" },
+    node = { "mapNodes", "nodeTips", "gathering", "gatherTrack" }, rare = { "rares" } }
+local function Known(a, kind)
+    local set = ns.settings and ns.settings[a.name]
+    for _, c in ipairs(KNOWN[kind]) do
+        if (a.meta and a.meta[c]) or (set and set[c]) then return true end
+    end
+    return false
+end
+
+-- An icon known only by its file ("?") can be a quest mark (a herb), unless its addon is known for other things on a
+-- map and not for that: RareScanner's rare on a quest giver, GatherMate2's treasure on a quest object are two things.
+local function MayBe(a, kind)
+    if not a or Known(a, kind) then return true end
+    for k in pairs(KNOWN) do
+        if k ~= kind and Known(a, k) then return false end
+    end
+    return true
+end
+
 -- The category of two icons on one spot, nil when they aren't the same thing twice: a waypoint (TomTom, a path)
 -- sits on a quest giver or a herb on purpose; a quest mark next to a herb is two things in one place, and so is a
 -- guild member standing on one.
@@ -204,7 +226,9 @@ local function KindOf(a, b)
         return nil
     end
     if la == "quest" or lb == "quest" then
-        if (la == "quest" or la == "?") and (lb == "quest" or lb == "?") then return "mapQuests" end
+        if (la == "quest" or (la == "?" and MayBe(A, "quest"))) and (lb == "quest" or (lb == "?" and MayBe(B, "quest"))) then
+            return "mapQuests"
+        end
         return nil
     end
     local gatherers = A and B and A.meta and B.meta and A.meta.gathering and B.meta.gathering
@@ -212,9 +236,30 @@ local function KindOf(a, b)
         if la == "other" or lb == "other" then
             if not gatherers then return nil end
         end
+        if not gatherers and ((la == "?" and not MayBe(A, "node")) or (lb == "?" and not MayBe(B, "node"))) then
+            return nil
+        end
         return "mapNodes"
     end
     return "mapIcons"
+end
+
+-- What was recorded under older rules, checked under today's (once a session, after the first scan): a quest mark or
+-- herb recorded for an icon known only by its file, from an addon now known for something else, goes. Returns the
+-- addons dropped, as "category|addon".
+function M.Recheck()
+    local db, inv, gone = ns.db, ns.inventory, {}
+    for catKey, kind in pairs({ mapQuests = "quest", mapNodes = "node" }) do
+        local s = db.seen[catKey]
+        for name, rec in pairs(s and s.addons or {}) do
+            local icon = type(rec.api) == "string" and rec.api:match("icon (.+)$")
+            if icon and LookOf({ name = icon }) == "?" and not MayBe(inv.byName[name], kind) then
+                s.addons[name] = nil
+                gone[#gone + 1] = catKey .. "|" .. name
+            end
+        end
+    end
+    return gone
 end
 
 -- Icons of two addons (not one package) on the same spot: list of { a, b, kind } (a.owner < b.owner)

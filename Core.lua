@@ -51,13 +51,15 @@ function ns.Print(msg)
     (DEFAULT_CHAT_FRAME or ChatFrame1):AddMessage(PREFIX .. msg)
 end
 
--- `catKey` and `addons` (the addons the message is about): no message when you muted that conflict with all of them
--- in it
+-- `catKey` and `addons` (the addons the message is about): no message when you muted or dismissed that conflict
+-- with all of them in it
 function ns.NotifyOnce(key, msg, catKey, addons)
     if ns.session.notified[key] then return end
     ns.session.notified[key] = true
     if ns.db and ns.db.opts.notify == false then return end
-    if catKey and addons and ns.MuteState(catKey, addons) == "all" then return end
+    if catKey and addons and (ns.MuteState(catKey, addons) == "all" or ns.DismissState(catKey, addons) == "all") then
+        return
+    end
     ns.Print(msg)
 end
 
@@ -78,6 +80,11 @@ local function Meta(name, field)
     if not API.Meta then return nil end
     local ok, v = pcall(API.Meta, name, field)
     if ok and type(v) == "string" and v ~= "" then return v end
+end
+
+-- an addon's version from its .toc ("1.5.3"), nil when it has none
+function ns.Version(name)
+    return Meta(name, "Version")
 end
 
 local function IsLoaded(name)
@@ -440,7 +447,10 @@ function ns.ProcessQueue()
     local q = queue
     queue = {}
     for _, c in ipairs(q) do
-        local lo = c.t - 0.35
+        -- lag: how long after your click the call can come (OneForAll loots the item you wanted only when the
+        -- server has taken away the one you destroyed to make room)
+        local cat = ns.catByKey[c.cat]
+        local lo = c.t - (cat and cat.lag or 0.35)
         if c.trig > lo then lo = c.trig end
         local hi = c.t + 0.1
         local used = consumed[c.cat] or -1
@@ -660,12 +670,15 @@ local NOISE = { "report", "notif", "print", "message", "msg$", "announce", "verb
     "log$", "output", "alert", "warn", "chat$", "threshold", "delay", "limit", "max$", "min$", "list$", "exclu",
     "ignore", "whitelist", "blacklist", "except", "filter", "count$", "total", "history", "stats", "time$", "key$",
     "keys$", "modifier", "color", "colour", "position", "scale", "font", "size$", "width", "height", "button",
+    "minutes?$", "seconds?$", "hours?$", "interval",
     "tooltip", "style$", "side$", "anchor", "offset", "alpha", "texture", "pos$", "point$" }
 
 -- tables that are not this character's live settings: another addon's backup of them (QuestTrackerProOff),
--- a choice of who does what ("conflicts" = "monra"), templates for new characters, defaults, presets
-local SKIP_TABLES = { "off$", "backup", "^old", "^previous", "original", "restore", "marks$", "conflicts?$",
-    "choices?$", "template", "^defaults$", "snapshot", "cache", "history", "^presets?$", "^undo" }
+-- a choice of who does what ("conflicts" = "monra") and what was asked about it ("conflictsAsked" = { autoSell_euiqol
+-- = true }), templates for new characters, defaults ("moduleDefaults": NaowhForever writes its defaults there at each
+-- login, next to the profile that holds the live switch), presets
+local SKIP_TABLES = { "off$", "backup", "^old", "^previous", "original", "restore", "marks$", "conflict",
+    "choices?$", "template", "defaults$", "snapshot", "cache", "history", "^presets?$", "^undo" }
 
 local function SkipTable(nk)
     for i = 1, #SKIP_TABLES do
@@ -716,7 +729,7 @@ end
 
 -- ref = where the value lives: { label = the source's name, keys = { ... }, field = "enabled" or nil, bool = true
 -- when it is a plain on/off that can be switched }
-local function AddSetting(addon, cat, path, vtxt, on, ref)
+local function AddSetting(addon, cat, path, vtxt, on, ref, master)
     local A = scan.settings[addon]
     if not A then
         A = {}
@@ -731,7 +744,7 @@ local function AddSetting(addon, cat, path, vtxt, on, ref)
         if s.path == path then return end
     end
     if #L >= 6 then return end
-    L[#L + 1] = { path = path, v = vtxt, on = on, ref = ref }
+    L[#L + 1] = { path = path, v = vtxt, on = on, ref = ref, master = master }
 end
 
 -- the keys from the source's root down to k
@@ -862,7 +875,7 @@ local function WalkSource(src)
                                                 if r.offSet and type(v) == "string" and r.offSet[v:lower()] then
                                                     isOn = false
                                                 end
-                                                AddSetting(fr.owner or src.addon, r.cat, where, vtxt, isOn, ref)
+                                                AddSetting(fr.owner or src.addon, r.cat, where, vtxt, isOn, ref, r.master)
                                             end
                                         end
                                     end
@@ -1073,9 +1086,9 @@ local function InMute(list, name)
 end
 
 -- "all": muted, with every one of `names` in it; "part": muted, but not with all of them (the new ones come second);
--- nil: not muted
-function ns.MuteState(catKey, names)
-    local m = ns.db and ns.db.muted[catKey]
+-- nil: not muted. `book`: another list kept the same way (AddonOverlapDB.dismissed).
+function ns.MuteState(catKey, names, book)
+    local m = ns.db and (book or ns.db.muted)[catKey]
     if not m then return nil end
     local fresh = {}
     local inv = ns.inventory
@@ -1100,6 +1113,27 @@ end
 
 function ns.Unmute(catKey)
     ns.db.muted[catKey] = nil
+end
+
+-- Dismissed conflicts (AddonOverlapDB.dismissed): you checked them and don't want them in the list. They move to
+-- the bottom of the window, grayed, out of the counts and the chat, until another addon starts doing it too.
+function ns.DismissState(catKey, names)
+    return ns.MuteState(catKey, names, ns.db and ns.db.dismissed or {})
+end
+
+function ns.DismissedSince(catKey)
+    local d = ns.db.dismissed[catKey]
+    return d and d.when
+end
+
+function ns.Dismiss(catKey, names)
+    local list = {}
+    for i, n in ipairs(names) do list[i] = n end
+    ns.db.dismissed[catKey] = { addons = list, when = time() }
+end
+
+function ns.Restore(catKey)
+    ns.db.dismissed[catKey] = nil
 end
 
 -- The addons that need this one: they stop too when it is off.
@@ -1373,11 +1407,39 @@ runner:SetScript("OnUpdate", function(self)
     end
 end)
 
+-- What was seen under older rules, checked under today's: Windows, Tooltips and Map drop a record those would not
+-- make (a button that is another addon's launcher, a line that is no price, a rare's icon taken for a quest mark).
+-- Once a session, after the first scan (Map needs the settings, Windows the launchers addons made at login).
+function ns.RecheckSeen()
+    local gone = {}
+    for _, m in ipairs({ ns.Windows, ns.Tooltips, ns.Map }) do
+        local ok, list = pcall(function() return m and m.Recheck and m.Recheck() end)
+        for _, k in ipairs(ok and type(list) == "table" and list or {}) do gone[#gone + 1] = k end
+    end
+    for _, k in ipairs(gone) do
+        -- the last "together" note of that category named it: it goes too
+        local catKey, name = k:match("^(.-)|(.+)$")
+        local s = ns.db.seen[catKey]
+        if s and s.clashWith and (" + " .. s.clashWith .. " + "):find(" + " .. name .. " + ", 1, true) then
+            s.clash, s.clashWith, s.clashAt, s.clashSample = nil, nil, nil, nil
+        end
+    end
+    if #gone > 0 and ns.db.opts.notify ~= false then
+        ns.Print(("%d old %s no longer %s today's rules, dropped: %s."):format(#gone, ns.Plural(#gone, "record",
+            "records"), #gone == 1 and "fits" or "fit", table.concat(gone, ", "):gsub("|", ": ")))
+    end
+    return gone
+end
+
 function ns.FinishScan()
     ns.settings = scan.settings
     ns.coord, ns.managed = scan.coord, scan.managed
     ns.listeners = scan.listeners
     ns.lastScan = time()
+    if not ns.session.rechecked then
+        ns.session.rechecked = true
+        ns.RecheckSeen()
+    end
     ns.Analyze()
     if ns.UI and ns.UI.OnData then ns.UI.OnData(true) end
     if not ns.session.loginReported then
@@ -1449,7 +1511,7 @@ function ns.Analyze()
     local opts = db.opts
     local settings, listeners = ns.settings or {}, ns.listeners or {}
     local results = { auto = {}, feature = {} }
-    local sum = { conflict = 0, maybe = 0, similar = 0, installed = #inv.list, enabled = 0,
+    local sum = { conflict = 0, maybe = 0, similar = 0, installed = #inv.list, enabled = 0, dismissed = 0,
         muted = { conflict = 0, maybe = 0, similar = 0 } } -- muted: of those, the ones muted in chat
     for _, a in ipairs(inv.list) do
         if a.enabled then sum.enabled = sum.enabled + 1 end
@@ -1476,9 +1538,13 @@ function ns.Analyze()
             if e then
                 tsort(L, function(x, y) return (x.on and 1 or 0) > (y.on and 1 or 0) end)
                 e.settings = L
+                local masterOff = false
                 for _, s in ipairs(L) do
                     if s.on then e.setOn = true else e.setOff = true end
+                    if s.master and not s.on then masterOff = true end
                 end
+                -- its main switch off: the others don't matter (Mastercraft's nodesWhen = "never")
+                if masterOff then e.setOn = nil end
             end
         end
         local seen = db.seen[cat.key]
@@ -1497,8 +1563,6 @@ function ns.Analyze()
 
         local list = {}
         for _, e in pairs(entries) do
-            -- turned off here: what it did before that no longer counts (if it acts again, the switch didn't work)
-            e.change = db.changes[e.a.name .. "|" .. cat.key]
             -- turned off in the addon's own options: the scan finds its switch for this off. What it showed before
             -- the scan first found it off no longer counts either (AddonOverlapDB.offSeen, dropped when the switch
             -- is found on again)
@@ -1506,9 +1570,30 @@ function ns.Analyze()
             if e.setOff and not e.setOn then
                 db.offSeen[offKey] = db.offSeen[offKey] or time()
                 e.offSince = db.offSeen[offKey]
-            elseif e.setOn then
+            elseif e.setOn or ns.settings then
+                -- on again, or (after a scan) no switch found for it any more: a rule that took the wrong one
+                -- (EllesmereUINameplates' showQuestObjectiveTypeIcon) must not keep its date
                 db.offSeen[offKey] = nil
             end
+        end
+        -- A module with no switch of its own goes by its package's: EllesmereUIQoL and EllesmereUIBags sell junk by
+        -- EllesmereUIDB.autoSellJunk, which the scan finds under EllesmereUI. Off there, and on nowhere in the
+        -- package, it is off for them too.
+        for _, e in pairs(entries) do
+            if not (e.setOn or e.setOff) then
+                local since, via, on
+                for _, o in pairs(entries) do
+                    if o ~= e and ns.Related(o.a.name, e.a.name) then
+                        if o.setOn then on = true end
+                        if o.offSince and (not since or o.offSince > since) then since, via = o.offSince, o.a.name end
+                    end
+                end
+                if since and not on then e.offSince, e.offVia = since, via end
+            end
+        end
+        for _, e in pairs(entries) do
+            -- turned off here: what it did before that no longer counts (if it acts again, the switch didn't work)
+            e.change = db.changes[e.a.name .. "|" .. cat.key]
             local acted = e.action and (e.action.auto or 0) > 0
             -- (when it last did it on its own: a click of yours it answered later doesn't make that new)
             local autoAt = acted and ns.LastAuto(e.action) or 0
@@ -1523,7 +1608,7 @@ function ns.Analyze()
             local lv = 0
             if acted then lv = 3
             elseif e.setOn then lv = cat.weakSv and 1 or 2
-            elseif e.setOff then lv = 0
+            elseif e.setOff or e.offVia then lv = 0
             elseif e.meta then lv = 1 end
             e.level = lv
             e.counts = e.a.enabled and not e.a.pendingOff and lv >= 1
@@ -1557,11 +1642,15 @@ function ns.Analyze()
             if lead then who[#who + 1] = lead end
         end
         local mute, fresh = ns.MuteState(cat.key, addons)
+        -- dismissed: a conflict or a possible one you put aside, with no other addon in it since
+        local dismissed = (status == "conflict" or status == "maybe") and ns.DismissState(cat.key, addons) == "all"
         tinsert(results[cat.kind], { cat = cat, status = status, groups = groups, n = any, seen = seen,
-            touched = touched, addons = addons, who = who, mute = mute, muteNew = fresh })
+            touched = touched, addons = addons, who = who, mute = mute, muteNew = fresh, dismissed = dismissed })
         local bucket = status == "conflict" and "conflict"
             or status == "maybe" and (cat.kind == "auto" and "maybe" or "similar") or nil
-        if bucket then
+        if dismissed then
+            sum.dismissed = sum.dismissed + 1
+        elseif bucket then
             sum[bucket] = sum[bucket] + 1
             if mute == "all" then sum.muted[bucket] = sum.muted[bucket] + 1 end
         end
@@ -1584,6 +1673,7 @@ function ns.InitDB()
     db.seen = db.seen or {}
     db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when }
     db.muted = db.muted or {} -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
+    db.dismissed = db.dismissed or {} -- conflicts put aside, at the bottom of the list: [category] = { addons, when }
     db.offSeen = db.offSeen or {} -- [addon|category] = when a scan first found its switch off in its own options
     db.collapsed = db.collapsed or {} -- cards folded in the window to their heading: [category] = true
     db.opts = db.opts or {}
@@ -1592,23 +1682,28 @@ function ns.InitDB()
     if db.opts.disabled == nil then db.opts.disabled = false end
     if db.opts.notify == nil then db.opts.notify = true end
     db.since = db.since or time()
-    -- 1.4.1 sorts map icons better (herb and ore pins known by name, guild dots apart): what 1.4.0 put under "other
-    -- icons" is looked at again
-    if (tonumber(db.mapRev) or 0) < 2 then
-        db.seen.mapIcons = nil
-        db.mapRev = 2
-    end
-    -- a test build of 1.5.1 counted the game's own "Sell Price" line, drawn as text by MonraBagSystem, as one more
-    -- vendor price: those sightings go
-    if (tonumber(db.tipsRev) or 0) < 1 then
-        db.seen.vendorTips = nil
-        db.tipsRev = 1
+    -- A new version of Addon Overlap: what the older one recorded under its own rules goes, and the list of
+    -- conflicts starts again. Your choices stay: muted and dismissed cards, the switches it turned off (Undo),
+    -- folded cards, the options, and when a switch was first found off.
+    local ver = ns.Version(ADDON)
+    if ver and db.version ~= ver then
+        if db.version or next(db.seen) then
+            wipe(db.seen)
+            db.since = time()
+            ns.session.updated = ver
+        end
+        db.version = ver
+        db.mapRev, db.tipsRev = nil, nil -- the older, partial clean-ups (1.4.1, 1.5.1)
     end
     ns.db = db
 end
 
 function ns.OnLogin()
     if not ns.db then ns.InitDB() end
+    if ns.session.updated and ns.db.opts.notify ~= false then
+        ns.Print(("updated to %s: the list of conflicts starts again, actions are recorded from now.")
+            :format(ns.session.updated))
+    end
     ns.BuildInventory()
     ns.InstallHooks() -- again: catches functions the game added after this file ran
     SetupKeyboard()
@@ -1692,6 +1787,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
         ns.Windows.Inspect()
     elseif msg == "map" then
         ns.Map.Inspect()
+    elseif msg == "report" then
+        ns.UI.ShowCopy(ns.UI.ReportText())
     elseif msg == "reset" then
         wipe(ns.db.seen)
         ns.db.since = time()
@@ -1705,7 +1802,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap plates|r: what each addon shows over your target  ·  "
             .. "|cffffffff/overlap tips|r: who wrote what on the last herb or ore tooltip, and the prices on the last item  ·  "
             .. "|cffffffff/overlap windows|r: which open windows show a known feature  ·  "
-            .. "|cffffffff/overlap map|r: which addon puts which icons on the open map or the minimap")
+            .. "|cffffffff/overlap map|r: which addon puts which icons on the open map or the minimap  ·  "
+            .. "|cffffffff/overlap report|r: every conflict with its evidence, to copy into a bug report")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))
     else
         ns.UI.Toggle()
