@@ -464,8 +464,10 @@ local function EntryParts(e, opts, cat)
             e.offVia and (e.offVia .. "'s") or "its own", Date(e.offSince)) }
     end
     if act and (act.auto or 0) > 0 and e.stale then
-        parts[#parts + 1] = { text = (plates and "|cff8c8c8cseen %d× before that|r"
-            or "|cff8c8c8cdid it on its own %d× before that|r"):format(act.auto) }
+        -- (turned off here, no /reload since: what it does until then is old)
+        local before = (e.change and not e.change.live) and "before the /reload" or "before that"
+        parts[#parts + 1] = { text = (plates and "|cff8c8c8cseen %d× %s|r"
+            or "|cff8c8c8cdid it on its own %d× %s|r"):format(act.auto, before) }
     elseif act and (act.auto or 0) > 0 then
         local s = plates and ("|cff5ad75aseen " .. where .. " %d×|r"):format(act.auto)
             or ("|cff5ad75adid it on its own %d×|r"):format(act.auto)
@@ -819,7 +821,10 @@ function UI.ReportText()
                     "level " .. e.level }
                 if not a.enabled then head[#head + 1] = "disabled" end
                 if a.pendingOff then head[#head + 1] = "off after a reload" end
-                if e.stale then head[#head + 1] = "what it did is from before it was turned off" end
+                if e.stale then
+                    head[#head + 1] = (e.change and not e.change.live) and "what it did is from before the /reload"
+                        or "what it did is from before it was turned off"
+                end
                 if e.change then head[#head + 1] = "turned off here " .. Stamp(e.change.when) end
                 if e.offSince then
                     head[#head + 1] = ("found off in %s options %s"):format(e.offVia and (e.offVia .. "'s") or "its own",

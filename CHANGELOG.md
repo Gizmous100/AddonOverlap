@@ -1,5 +1,38 @@
 # Addon Overlap
 
+## 1.5.4
+
+- **Checked against the 100 most popular WoW Forever addons on CurseForge.** Their descriptions and their saved settings, as each one saves them, were run through Addon Overlap. What it missed or got wrong is fixed below.
+- **5 new categories, 90 in all:**
+  - glow or sparkles on herbs, ore and quest objects (Forever Loot Sparkles, Lueur);
+  - dungeon maps, inside the dungeon with your position (Atlas, MapUtils);
+  - info bars with the clock, gold and bag space (Titan Panel, EllesmereUI's data bars);
+  - loot council, GDKP and soft reserves (RCLootCouncil, Gargul, EllesmereUI's loot council);
+  - talent planners (Talents Forever, OneForAll, Naowh Forever).
+- **Found now:**
+  - Scrap sells junk; its sell and repair switches are found;
+  - SilverDragon finds rare mobs;
+  - Platynator draws nameplates;
+  - HealBot draws raid frames;
+  - BetterBlizzFrames draws unit frames;
+  - Glowing Bars highlights procs;
+  - Naowh Forever's training and profession modules;
+  - EnhanceQoL's switches for quests, gossip, quick loot and cinematics;
+  - Leatrix Plus's "Disable loot warnings" and flight times.
+- **Turn off counts from the next /reload.** Addon Overlap writes the switch straight into the addon's settings, and many addons go by it only after a reload: Questie keeps the minimap icons it already drew. What the addon does before the reload no longer counts as "still shows it". If it does it again after the reload, the switch didn't work, and the card says so.
+- **Turn off again keeps the first switch.** When a later version finds one more switch for the same feature, **Undo** puts back both.
+- **Fewer false conflicts:**
+  - **Leatrix Plus** saves its sub-options as "On" while the feature is off, for example which quests to accept while quest automation is off. Its main switch now decides: quests, summons, repair, junk selling and release in PvP. The same goes for EnhanceQoL's repair and group invites, and Plumber's quest marks on nameplates.
+  - **A setting for speed or a format** is no switch (Plumber's fast loot speed is a number).
+  - **Modules of one package** with no Group field count as one addon, when each needs the package's core: EnhanceQoL's Skinner and Objective Tracker, Titan Panel's plugins.
+  - **Wrong categories:**
+    - TitanBag is a Titan Panel plugin, not a bag addon;
+    - Forever Loot Sparkles' Coloring and Lueur light up nodes and don't gather;
+    - Gargul's "auto looting" hands out a raid's loot and is not fast loot.
+  - **Altoholic's "Total owned"** has a switch of its own (ShowTotalItemCount), next to the counts per character. Both are found, so **Turn off** hides it too.
+  - **Item tooltips:** Mastercraft's advice "Pays 7s 46c more than vendoring" and QuestTrackerPro's "A vendor pays … for what you replace" are no vendor price.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.3
 
 - **New: Dismiss a conflict.** Each CONFLICT and POSSIBLE card has a **Dismiss** button, for a conflict you checked and keep on purpose, or one that is a mistake. The card moves to the bottom of the window, grayed, and leaves the counts and the chat. **Restore** puts it back. It also comes back by itself when another addon starts doing the same thing.

@@ -23,7 +23,7 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 85 categories:
+Addon Overlap checks 90 categories:
 
 - **Automatic actions (28).** Things addons do on their own:
   - selling grey items, repairing gear;
@@ -34,7 +34,7 @@ Addon Overlap checks 85 categories:
   - scanning the auction house when it opens;
   - turning on Find Herbs or Find Minerals on the minimap;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (57).** Bags, quest trackers, dungeon journals, dungeon run trackers, trainer spell lists, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling), gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, gathering, group finder, chat and more.
+- **Similar modules and windows (62).** Bags, quest trackers, dungeon journals, dungeon maps, dungeon run trackers, trainer spell lists, talent planners, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, glow or sparkles on herbs and ore, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling), gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, loot councils, info bars, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -67,7 +67,7 @@ Each hit carries its evidence, strongest first:
 
 Each addon row has buttons:
 
-- **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. **Undo** turns it back on. The card stays in the list so Undo stays at hand: marked **OK** when one addon still does it, **TURNED OFF** when none does.
+- **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. Some addons go by it only after a `/reload`, so what the addon does before then doesn't count. **Undo** turns it back on. The card stays in the list so Undo stays at hand: marked **OK** when one addon still does it, **TURNED OFF** when none does.
 - When there is no Turn off (the setting is still at its default, so it isn't saved, or the addon has no switch for it), the row names the other addon's own option, for example `/ofa > Tooltips > Items > "Skill needed on herbs and ore"`, and an **Options** button opens that addon's options. A row says so when an addon has no switch at all and only Disable stops it.
 - A feature you turn off in the addon's own options counts as off at the next scan (opening the window, or **Scan again**), when Addon Overlap knows that switch. What the addon showed before no longer counts, as after **Turn off**. If the addon shows it again, it counts again.
 - **Options** / **Choose…** appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.

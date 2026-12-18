@@ -168,10 +168,12 @@ local ITEM_LINES = {
       nots = { "disenchant", "vendor", "craft", "cost", "profit", "deposit", "milling", "prospect", "sell price",
                "purchase", "paid", "bought", " than " } },
     -- "Vendor 1g 17s", "Vendor Sell Price" (the game writes its own "Sell Price" too). Not what a vendor asks for it,
-    -- nor who sells it (Mastercraft's "Vendor  Daniel Bartlett - Undercity, 9").
+    -- nor who sells it (Mastercraft's "Vendor  Daniel Bartlett - Undercity, 9"), nor a sum weighed against it
+    -- (Mastercraft's advice "Pays 7s 46c more than vendoring"), nor the price of the gear an upgrade replaces
+    -- (QuestTrackerPro's "A vendor pays 3g 97s for what you replace. Real cost: 35g").
     -- The game's own "Sell Price: 1g 14s" is left out also when an addon draws it as text in its place (OnItemLine).
     { cat = "vendorTips", digit = true, label = { "vendor", "sell price", "sells? for" },
-      nots = { "vendor buy", "buy price", "buy from" }, nright = { "%a %- %a" } },
+      nots = { "vendor buy", "buy price", "buy from", " than ", "replace", "real cost" }, nright = { "%a %- %a" } },
     -- "Purchased 1 (12g 50s ...)", "Last Purchased 2 Days ago", "Last paid 12g 50s each". Not a profit counted from
     -- it (Mastercraft's "With what you paid  -1g 20s").
     { cat = "paidTips", digit = true, label = { "purchase", "%f[%a]paid%f[%A]", "%f[%a]bought%f[%A]", "avg buy" },

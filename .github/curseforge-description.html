@@ -4,7 +4,7 @@
 <p>Type <code>/overlap</code> or click the minimap button.</p>
 
 <h2>What it finds</h2>
-<p>85 kinds of overlap, in two groups.</p>
+<p>90 kinds of overlap, in two groups.</p>
 <ul>
 <li><strong>Automatic actions:</strong> things addons do on their own (28 kinds):
 <ul>
@@ -18,17 +18,17 @@
 <li>mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.</li>
 </ul>
 </li>
-<li><strong>Similar modules and windows:</strong> features that several addons offer (57 kinds):
+<li><strong>Similar modules and windows:</strong> features that several addons offer (62 kinds):
 <ul>
-<li>bags, quest trackers, leveling guides, dungeon journals, dungeon run trackers;</li>
-<li>trainer spell lists, "what can I learn" tabs in the spellbook, library books;</li>
+<li>bags, quest trackers, leveling guides, dungeon journals, dungeon maps, dungeon run trackers;</li>
+<li>trainer spell lists, "what can I learn" tabs in the spellbook, talent planners, library books;</li>
 <li>quest marks on nameplates;</li>
 <li>quest marks, herbs and ore, guild members and other icons marked twice on the map;</li>
-<li>the skill on herb and ore tooltips;</li>
+<li>the skill on herb and ore tooltips, glow or sparkles on herbs and ore;</li>
 <li>what item tooltips repeat: auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling;</li>
 <li>gear upgrade tabs in the auction house, auction tools;</li>
 <li>damage and threat meters, maps, minimap and minimap button collectors, frame movers;</li>
-<li>unit and raid frames, nameplates, action bars, boss mods, gathering, group finder, chat and more.</li>
+<li>unit and raid frames, nameplates, action bars, boss mods, loot councils, info bars, gathering, group finder, chat and more.</li>
 </ul>
 </li>
 </ul>
@@ -81,7 +81,7 @@
 
 <h2>Fix it from the window</h2>
 <ul>
-<li><strong>Turn off</strong> switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. <strong>Undo</strong> turns it back on. The card stays in the list so Undo stays at hand: marked <strong>OK</strong> when one addon still does it, <strong>TURNED OFF</strong> when none does.</li>
+<li><strong>Turn off</strong> switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. Some addons go by it only after a <code>/reload</code>, so what the addon does before then doesn't count. <strong>Undo</strong> turns it back on. The card stays in the list so Undo stays at hand: marked <strong>OK</strong> when one addon still does it, <strong>TURNED OFF</strong> when none does.</li>
 <li><strong>Options / Choose…</strong> appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.</li>
 <li><strong>No Turn off?</strong> When the setting is still at its default (so it isn't saved), or the addon has no switch for it, the row names the addon's own option, for example <code>/ofa &gt; Tooltips &gt; Items &gt; "Skill needed on herbs and ore"</code>, and <strong>Options</strong> opens that addon's options. A row says so when only Disable stops an addon.</li>
 <li><strong>Switched off in the addon's own options?</strong> That counts too, at the next scan (opening the window, or <strong>Scan again</strong>), when Addon Overlap knows the switch. What the addon showed before no longer counts. If it shows the feature again, it counts again.</li>

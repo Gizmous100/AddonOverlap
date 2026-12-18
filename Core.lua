@@ -180,6 +180,13 @@ function ns.BuildInventory()
                 a.fam[norm(a.group)] = true
                 a.fam[BaseName(a.group)] = true
             end
+            -- a module of a package with no Group field (EnhanceQoLSkinner, TitanBag) needs the package's core, whose
+            -- name starts its own: it and its sibling modules count as one addon. (Not a name that only starts the
+            -- same: AtlasLootClassic doesn't need Atlas.)
+            for d in pairs(a.deps) do
+                local core = BaseName(d)
+                if #core >= 5 and core ~= a.base and a.base:sub(1, #core) == core then a.fam[core] = true end
+            end
             -- (not the Category field: "Action Bars", "Map & Minimap"... say what an addon is near, not what it replaces)
             local split = SplitName(name)
             a.raw = split .. "\n" .. a.title .. "\n" .. a.notes
@@ -670,7 +677,7 @@ local NOISE = { "report", "notif", "print", "message", "msg$", "announce", "verb
     "log$", "output", "alert", "warn", "chat$", "threshold", "delay", "limit", "max$", "min$", "list$", "exclu",
     "ignore", "whitelist", "blacklist", "except", "filter", "count$", "total", "history", "stats", "time$", "key$",
     "keys$", "modifier", "color", "colour", "position", "scale", "font", "size$", "width", "height", "button",
-    "minutes?$", "seconds?$", "hours?$", "interval",
+    "minutes?$", "seconds?$", "hours?$", "interval", "speed$", "format$",
     "tooltip", "style$", "side$", "anchor", "offset", "alpha", "texture", "pos$", "point$" }
 
 -- tables that are not this character's live settings: another addon's backup of them (QuestTrackerProOff),
@@ -743,7 +750,8 @@ local function AddSetting(addon, cat, path, vtxt, on, ref, master)
     for _, s in ipairs(L) do
         if s.path == path then return end
     end
-    if #L >= 6 then return end
+    -- (a main switch always fits: Leatrix Plus has five sub-options for each one)
+    if #L >= 6 and not master then return end
     L[#L + 1] = { path = path, v = vtxt, on = on, ref = ref, master = master }
 end
 
@@ -1045,10 +1053,20 @@ function ns.TurnOff(addon, catKey)
             done[#done + 1] = { label = s.ref.label, keys = s.ref.keys, field = s.ref.field, path = s.path }
         end
     end
-    if #done == 0 then return 0 end
+    local n = #done
+    if n == 0 then return 0 end
+    -- turned off before (a switch the rules found later, Altoholic's ShowTotalItemCount): Undo puts back both
+    local old = ns.db.changes[ChangeKey(addon, catKey)]
+    for _, r in ipairs(old and old.list or {}) do
+        local dup = false
+        for _, d in ipairs(done) do
+            if d.path == r.path then dup = true end
+        end
+        if not dup then done[#done + 1] = r end
+    end
     ns.db.changes[ChangeKey(addon, catKey)] = { list = done, when = time() }
     ns.Analyze()
-    return #done
+    return n
 end
 
 function ns.TurnBackOn(addon, catKey)
@@ -1592,12 +1610,13 @@ function ns.Analyze()
             end
         end
         for _, e in pairs(entries) do
-            -- turned off here: what it did before that no longer counts (if it acts again, the switch didn't work)
+            -- turned off here: what it did before the next load no longer counts (if it acts again after a
+            -- /reload, the switch didn't work)
             e.change = db.changes[e.a.name .. "|" .. cat.key]
             local acted = e.action and (e.action.auto or 0) > 0
             -- (when it last did it on its own: a click of yours it answered later doesn't make that new)
             local autoAt = acted and ns.LastAuto(e.action) or 0
-            if acted and e.change and autoAt <= e.change.when then
+            if acted and e.change and autoAt <= (e.change.live or math.huge) then
                 acted = false
                 e.stale = true
             end
@@ -1671,7 +1690,12 @@ function ns.InitDB()
     AddonOverlapDB = type(AddonOverlapDB) == "table" and AddonOverlapDB or {}
     local db = AddonOverlapDB
     db.seen = db.seen or {}
-    db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when }
+    db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when, live }
+    -- live: the first load after it. It writes the switch straight into the addon's settings, and many addons only
+    -- go by it after a /reload (Questie keeps the minimap icons it drew): what the addon did before that is old.
+    for _, ch in pairs(db.changes) do
+        if type(ch) == "table" and not ch.live then ch.live = time() end
+    end
     db.muted = db.muted or {} -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
     db.dismissed = db.dismissed or {} -- conflicts put aside, at the bottom of the list: [category] = { addons, when }
     db.offSeen = db.offSeen or {} -- [addon|category] = when a scan first found its switch off in its own options
