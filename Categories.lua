@@ -458,9 +458,14 @@ ns.CATEGORIES = {
       -- (not "Dungeons and raids": an option by that name is common, OpenMap's dungeon icons on the map)
       win = { "^dungeon[%s%-]?journal$", "^dungeons? ?& ?raids$", "^dungeon master$",
               "^atlas ?loot", "^boss loot$", "^loot tables?$" } },
-    -- the map of a dungeon from the inside: DungeonNav, MapUtils' dungeon & raid maps, Atlas
+    -- the map of a dungeon from the inside: DungeonNav, MapUtils' dungeon & raid maps, Atlas, and ForeverDungeonJournal's
+    -- MAP tab (each dungeon's map with your position: its notes say only "journal", and a tab named "Map" is too
+    -- common a heading to read)
     { key = "dungeonMaps", kind = "feature", name = "Dungeon maps (inside, with your position)",
-      kw = { "maps of every dungeon", "dungeon ?&? ?raid maps", "dungeon maps", "instance maps", "atlas map" } },
+      kw = { "maps of every dungeon", "dungeon ?&? ?raid maps", "dungeon maps", "instance maps", "atlas map" },
+      nm = { "^forever ?dungeon ?journal$" },
+      -- DungeonNav's button "Dungeon Maps Navigation"
+      win = { "^dungeon maps", "^dungeon ?&? ?raid maps", "^instance maps" } },
     { key = "instanceTracker", kind = "feature", name = "Dungeon run tracker (time, bosses, lockouts)",
       sv = { "^runtracker$", "^instancetracker$", "^dungeontracker$" },
       kw = { "instance lockouts?", "instance tracker", "instances? per hour", "dungeon tracker", "run tracker",

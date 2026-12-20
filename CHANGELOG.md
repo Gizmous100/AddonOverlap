@@ -1,5 +1,11 @@
 # Addon Overlap
 
+## 1.5.6
+
+- **Dungeon maps: ForeverDungeonJournal is found.** Its MAP tab shows each dungeon's map with your position, but its notes say only "journal", so the card missed it. With DungeonNav it now shows as two addons with dungeon maps. A tab named "Map" is too common to read, so it is known by its name.
+- **DungeonNav's button counts as seen.** Its title "Dungeon Maps Navigation", like a window headed "Dungeon & Raid Maps" or "Instance Maps", counts as the addon showing dungeon maps.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.5
 
 - **All4One's switches are found.** Its "scan when the auction house opens" switch, when on, counts and gets a **Turn off**. Its one tooltip switch covers both its lines, "Auction house:" and "Vendor pays:". Turned off in its options, its lines no longer count.
