@@ -458,6 +458,9 @@ local function EntryParts(e, opts, cat)
         or cat.watch == "map" and "on the map" or "on nameplates"
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
+        if e.changeStray then
+            parts[#parts + 1] = { text = "|cffffa21fnot its switch for this: Undo puts it back|r" }
+        end
     elseif e.offSince and e.stale then
         -- offVia: the switch is in another module of its package (EllesmereUIQoL goes by EllesmereUI's)
         parts[#parts + 1] = { text = ("|cff5ad75aturned off in %s options (found off %s)|r"):format(
@@ -825,7 +828,10 @@ function UI.ReportText()
                     head[#head + 1] = (e.change and not e.change.live) and "what it did is from before the /reload"
                         or "what it did is from before it was turned off"
                 end
-                if e.change then head[#head + 1] = "turned off here " .. Stamp(e.change.when) end
+                if e.change then
+                    head[#head + 1] = "turned off here " .. Stamp(e.change.when)
+                        .. (e.changeStray and " (not its switch for this: Undo puts it back)" or "")
+                end
                 if e.offSince then
                     head[#head + 1] = ("found off in %s options %s"):format(e.offVia and (e.offVia .. "'s") or "its own",
                         Stamp(e.offSince))

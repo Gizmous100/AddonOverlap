@@ -1,5 +1,12 @@
 # Addon Overlap
 
+## 1.5.5
+
+- **All4One's switches are found.** Its "scan when the auction house opens" switch, when on, counts and gets a **Turn off**. Its one tooltip switch covers both its lines, "Auction house:" and "Vendor pays:". Turned off in its options, its lines no longer count.
+- **A wrong switch turned off by an older version says so.** When today's rules don't take the switch Addon Overlap turned off there for that feature, the row says "not its switch for this: Undo puts it back". For example, older versions turned off GatherLite's minimap button tooltip for the skill on herb and ore tooltips. GatherLite has no switch for that skill line.
+- **Fewer false conflicts on item tooltips:** a line an addon writes on a tooltip it opened itself, over a row of its own window, is that window's text. PetSkillScout's "crafted: Leatherworking" in its gear list was counted as "who makes it". Such a line counts only once the addon is seen writing that kind of line on a tooltip it didn't open. A bag addon that writes its counts on every item still counts on its own bag buttons.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.4
 
 - **Checked against the 100 most popular WoW Forever addons on CurseForge.** Their descriptions and their saved settings, as each one saves them, were run through Addon Overlap. What it missed or got wrong is fixed below.

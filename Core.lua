@@ -1042,6 +1042,34 @@ function ns.ChangeOf(addon, catKey)
     return ns.db.changes[ChangeKey(addon, catKey)]
 end
 
+-- True when today's rules take none of the switches Addon Overlap turned off there for this feature: an older
+-- version took the wrong one (GatherLite's minimap.tooltips is its minimap button's tooltip, not the skill on herb
+-- tooltips). The row says so: Undo puts it back. Checked against the rules, not the last scan, which can stop short
+-- in a big settings file.
+function ns.ChangeStray(change, catKey)
+    if type(change) ~= "table" or type(change.list) ~= "table" or #change.list == 0 then return false end
+    if not RULES then CompileRules() end
+    for _, r in ipairs(change.list) do
+        local keys = type(r.keys) == "table" and r.keys or {}
+        if #keys == 0 then return false end -- (can't tell)
+        -- the parent path as the scan builds it: the source's name, then the keys down to the switch
+        local ctx = norm(r.label):sub(1, 40)
+        for i = 1, #keys - 1 do ctx = (ctx .. "/" .. norm(keys[i])):sub(-80) end
+        local nk = norm(keys[#keys])
+        local noisy = false
+        for i = 1, #NOISE do
+            if nk:find(NOISE[i]) then noisy = true break end
+        end
+        for _, rule in ipairs(RULES) do
+            if rule.cat == catKey and (not noisy or rule.loud) and nk:find(rule.p)
+                and not (rule.no and nk:find(rule.no)) and CtxOK(rule, ctx) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 -- Turns the feature off in that addon's own settings. Remembered, so it can be put back (also after a /reload).
 function ns.TurnOff(addon, catKey)
     local done = {}
@@ -1613,6 +1641,7 @@ function ns.Analyze()
             -- turned off here: what it did before the next load no longer counts (if it acts again after a
             -- /reload, the switch didn't work)
             e.change = db.changes[e.a.name .. "|" .. cat.key]
+            e.changeStray = e.change and ns.ChangeStray(e.change, cat.key) or nil
             local acted = e.action and (e.action.auto or 0) > 0
             -- (when it last did it on its own: a click of yours it answered later doesn't make that new)
             local autoAt = acted and ns.LastAuto(e.action) or 0

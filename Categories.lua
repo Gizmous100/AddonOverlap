@@ -32,7 +32,10 @@ local _, ns = ...
 local NOT_QUEST = { "invit", "group", "party", "summon", "resurrect", "duel", "guild", "trade", "friend", "lfg", "queue" }
 local NOT_TEXT = { "chat", "edit", "search", "whisp", "name", "input", "box", "macro", "text" }
 -- the settings of auction and price addons (an "autoScan" elsewhere can be a rare mob scanner's)
-local AUCTION_CTX = { "auction", "goldscout", "mastercraft", "tradeskillmaster", "tsm", "price" }
+local AUCTION_CTX = { "auction", "goldscout", "mastercraft", "tradeskillmaster", "tsm", "price", "all4one" }
+-- All4One's one switch for both its tooltip lines, "Auction house:" and "Vendor pays:"
+-- (a new table for each category: CompileRules writes its category into the rule)
+local function All4OneTip() return { p = "^tooltip$", ctx = { "all4onedata/opt" }, loud = true } end
 
 ns.CATEGORIES = {
     ---------------------------------------------------------------- automatic actions
@@ -354,14 +357,14 @@ ns.CATEGORIES = {
       sv = { { p = "^tipprice$", ctx = { "mastercraft" } }, { p = "^tooltip$", ctx = { "goldscout" }, loud = true },
              { p = "^auctiontooltips?$", loud = true }, { p = "^markettooltip$", ctx = { "auctionmaster" }, loud = true },
              { p = "^minbuyout$", ctx = { "moduletooltips" } }, { p = "^marketvalue$", ctx = { "moduletooltips" } },
-             { p = "^tooltipprice$", ctx = { "cheapupgrades" }, loud = true } },
+             { p = "^tooltipprice$", ctx = { "cheapupgrades" }, loud = true }, All4OneTip() },
       kw = { "auction %a* ?prices? %a* ?tooltips?", "auction house values? %a* ?tooltips?", "auction data in tooltips?" } },
     -- what a vendor pays (the game shows it too, as "Sell Price"): TradeSkillMaster "Vendor Sell Price", Mastercraft
-    -- "Vendor", AuctionMaster "Vendor:"
+    -- "Vendor", AuctionMaster "Vendor:", All4One "Vendor pays:"
     { key = "vendorTips", kind = "feature", name = "Vendor price on item tooltips", watch = "tips",
       seenOn = "on item tooltips",
       sv = { { p = "vendorselltooltip$", ctx = { "tradeskillmaster" }, loud = true, nonum = true },
-             { p = "^tipvendor$", ctx = { "mastercraft" } } } },
+             { p = "^tipvendor$", ctx = { "mastercraft" } }, All4OneTip() } },
     -- what you paid for it: TradeSkillMaster Accounting "Purchased", Mastercraft "Last paid"
     { key = "paidTips", kind = "feature", name = "What you paid, on item tooltips", watch = "tips",
       seenOn = "on item tooltips",

@@ -287,6 +287,13 @@ local GAME_SELL = (type(SELL_PRICE) == "string" and not issecret(SELL_PRICE) and
     :gsub(":%s*$", ""):lower()
 local LAST_MERGE = 10 -- s: the fills of one item's tooltip in this time show together in /overlap tips
 
+-- Who opened the tooltip: the addon whose code called SetOwner (nil: the game). A line an addon writes on a tooltip
+-- it opened itself, over a row of its own window, is that window's text: PetSkillScout's "Sources: crafted:
+-- Leatherworking" in its gear list is no line it adds to items. Such a line counts once the addon was seen writing
+-- that kind of line on a tooltip it didn't open (a bag addon writes its counts on every item, its own buttons too).
+local openedBy
+local everywhere = {} -- [category][addon] = true: seen writing that kind of line on a tooltip it didn't open
+
 local function OnItemLine(s, left, right)
     local l, r = Plain(left), Plain(right)
     if not l then return end
@@ -298,6 +305,12 @@ local function OnItemLine(s, left, right)
     if not cat then return end
     local who = Writer()
     if not who then return end
+    if who == openedBy then
+        if not (everywhere[cat] and everywhere[cat][who]) then return end
+    else
+        everywhere[cat] = everywhere[cat] or {}
+        everywhere[cat][who] = true
+    end
     s.lines = s.lines or {}
     local byWho = s.lines[cat] or {}
     s.lines[cat] = byWho
@@ -379,6 +392,13 @@ end
 if tip and type(tip.AddLine) == "function" then
     hooksecurefunc(tip, "AddLine", OnAdd)
     hooksecurefunc(tip, "AddDoubleLine", OnAdd)
+    hooksecurefunc(tip, "SetOwner", function(self)
+        if self ~= tip then return end
+        openedBy = nil
+        if InCombatLockdown() or not ns.db or ns.db.opts.tips == false then return end
+        local stack = debugstack(1, 16, 0)
+        if type(stack) == "string" then openedBy = ns.CallerFromStack(stack) end
+    end)
     tip:HookScript("OnTooltipCleared", function(self)
         if self:IsShown() then refills = refills + 1 end
         session = nil
