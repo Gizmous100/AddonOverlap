@@ -5,10 +5,11 @@
 -- two addons is recorded like the nameplate marks (AddonOverlapDB.seen) and listed in the window.
 -- /overlap tips lists who wrote what on the last such tooltip.
 -- On an item's tooltip it looks only at lines of a few kinds (ITEM_LINES): an auction price ("Min Buyout", "GoldScout
--- AH"), a vendor price, what you paid, how many you have, who makes it, best in slot, kept from selling. Two addons that
--- each write a line of one kind there are recorded the same way, in that kind's category. Those are noted as the line
--- is added: the tooltip of an item in the bags is filled again several times a second. /overlap tips also lists those
--- lines on the last item tooltip that had one.
+-- AH"), a vendor price, what you paid, how many you have, who makes it, best in slot, kept from selling, an ID. Two
+-- addons that each write a line of one kind there are recorded the same way, in that kind's category. Those are noted
+-- as the line is added: the tooltip of an item in the bags is filled again several times a second. On the tooltip of a
+-- spell, an aura or a macro only ID lines ("SpellID 1234") are looked at, the same way. /overlap tips also lists those
+-- lines on the last item or spell tooltip that had one.
 local _, ns = ...
 
 local T = {}
@@ -36,13 +37,17 @@ local function Plain(s)
     return ns.strip(s)
 end
 
--- "node": a thing in the world (a herb, a vein, a chest); "item": an item; nil: a unit, a spell, an addon's own text.
+-- "node": a thing in the world (a herb, a vein, a chest); "item": an item; "spell": a spell, an aura or a macro (only
+-- its ID lines count); nil: a unit, an addon's own text.
 local function Kind()
     local TYPE = Enum and Enum.TooltipDataType
     local ok, data = pcall(tip.GetTooltipData, tip)
     if ok and type(data) == "table" and not issecret(data.type) and data.type ~= nil then
         if TYPE and data.type == TYPE.Object then return "node", data end
         if TYPE and data.type == TYPE.Item then return "item", data end
+        if TYPE and (data.type == TYPE.Spell or data.type == TYPE.UnitAura or data.type == TYPE.Macro) then
+            return "spell", data
+        end
         return nil, data
     end
     -- no tooltip data in this client: an item when the tooltip has one, else the game's own tooltip of what is under
@@ -88,7 +93,8 @@ local function Session()
     if session then return session end
     if InCombatLockdown() or not ns.db or ns.db.opts.tips == false then return nil end
     local kind, data = Kind()
-    session = { node = kind == "node", item = kind == "item", data = data, by = {}, changed = {}, via = {} }
+    session = { node = kind == "node", item = kind == "item", spell = kind == "spell", data = data, by = {},
+        changed = {}, via = {} }
     return session
 end
 
@@ -191,6 +197,11 @@ local ITEM_LINES = {
     -- an item kept from selling: EllesmereUIBags "Protected: never sold or destroyed", ItemTree's "Keep" tag
     { cat = "protect",
       label = { "never sold", "never sell", "won't be sold", "will not be sold", "%f[%a]protected%f[%A]", "^keep$" } },
+    -- an ID: EllesmereUI "SpellID 1234", "ItemID 6948", "IconID 134400"; Naowh Forever "Spell ID: 1234"; idTip. On the
+    -- tooltip of a spell or an aura only these lines are looked at.
+    { cat = "idTips", digit = true,
+      label = { "^spell ?id%f[%A]", "^item ?id%f[%A]", "^icon ?id%f[%A]", "^aura ?id%f[%A]", "^npc ?id%f[%A]",
+                "^quest ?id%f[%A]", "^id%f[%A]" } },
 }
 
 local function Has(s, list, plain)
@@ -302,7 +313,7 @@ local function OnItemLine(s, left, right)
     if l:lower():sub(1, #GAME_SELL) == GAME_SELL then return end
     local text = r and r ~= "" and (l .. "  " .. r) or l
     local cat = KindOf(l, text, r)
-    if not cat then return end
+    if not cat or (s.spell and cat ~= "idTips") then return end
     local who = Writer()
     if not who then return end
     if who == openedBy then
@@ -372,7 +383,7 @@ local function OnAdd(self, left, right)
     if self ~= tip then return end
     local s = Session()
     if not s then return end
-    if s.item then
+    if s.item or s.spell then
         OnItemLine(s, left, right)
         return
     end
@@ -417,11 +428,11 @@ if tip and type(tip.AddLine) == "function" then
 end
 
 ------------------------------------------------------------------------------------------------ /overlap tips
--- The lines of known kinds addons wrote on the last item tooltip that had one, kind by kind.
+-- The lines of known kinds addons wrote on the last item or spell tooltip that had one, kind by kind.
 local function InspectItem()
     if not lastItem then return end
-    ns.Print(("the last item tooltip, |cffffffff%s|r: the lines addons wrote that Addon Overlap compares"):format(
-        lastItem.title or "?"))
+    ns.Print(("the last item or spell tooltip, |cffffffff%s|r: the lines addons wrote that Addon Overlap compares")
+        :format(lastItem.title or "?"))
     for _, k in ipairs(ITEM_LINES) do
         local byWho = lastItem.lines[k.cat]
         if byWho then
@@ -443,7 +454,7 @@ function T.Inspect()
     InspectItem()
     if not last then
         if not lastItem then
-            ns.Print("hover a herb or ore node, or an item, first (out of combat), then type "
+            ns.Print("hover a herb or ore node, an item or a spell first (out of combat), then type "
                 .. "|cffffffff/overlap tips|r.")
         end
         return

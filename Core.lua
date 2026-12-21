@@ -750,17 +750,26 @@ local function Candidates(nk)
     return c
 end
 
+-- a ctx word in the parent path; one that ends in "$" must end it ("/bags$": the bags table, not "/bagsort")
+local function InPath(ctx, s)
+    if s:sub(-1) == "$" then
+        local tail = s:sub(1, -2)
+        return ctx:sub(-#tail) == tail
+    end
+    return ctx:find(s, 1, true) ~= nil
+end
+
 local function CtxOK(r, ctx)
     if r.ctx then
         local hit = false
         for _, s in ipairs(r.ctx) do
-            if ctx:find(s, 1, true) then hit = true break end
+            if InPath(ctx, s) then hit = true break end
         end
         if not hit then return false end
     end
     if r.nctx then
         for _, s in ipairs(r.nctx) do
-            if ctx:find(s, 1, true) then return false end
+            if InPath(ctx, s) then return false end
         end
     end
     return true
@@ -822,11 +831,26 @@ local MAXDEPTH, SRC_BUDGET = 7, 25000
 -- A key named exactly like a module of the same package: what is below it is that module's settings
 -- (EllesmereUIDB.profiles.Default.addons.EllesmereUIQuestTracker.* belongs to EllesmereUIQuestTracker, which can be
 -- off while EllesmereUI is on).
+-- A package that keeps each module's settings under a short key of its own: NaowhForever has them all in
+-- NaowhForeverDB (profiles.<name>.qol is NaowhForever_QoL's, auraBuffs NaowhForever_Combat's...). They are the
+-- module's: a module turned off (or not there) doesn't do what its settings say.
+local MODULE_KEYS = {
+    NaowhForever = { qol = "NaowhForever_QoL", topbar = "NaowhForever_QoL", glimmer = "NaowhForever_QoL",
+        aurabuffs = "NaowhForever_Combat", threatmeter = "NaowhForever_Combat", swingtimer = "NaowhForever_Combat",
+        journeys = "NaowhForever_Utilities", trackingreminder = "NaowhForever_Utilities",
+        groupfinder = "NaowhForever_Utilities", instancetracker = "NaowhForever_Utilities",
+        statweights = "NaowhForever_BiS", completo = "NaowhForever_Discovery", discovery = "NaowhForever_Discovery",
+        bags = "NaowhForever_Bags", market = "NaowhForever_Market", professions = "NaowhForever_Professions",
+        journal = "NaowhForever_DungeonJournal", training = "NaowhForever_Training",
+        raidtools = "NaowhForever_RaidTools" },
+}
+
 local function ModuleOwner(current, k)
     if #k > 64 then return nil end
     local m = ns.inventory.byLower[k:lower()]
     if m and m.name ~= current and ns.Related(m.name, current) then return m.name end
-    return nil
+    local keys = MODULE_KEYS[current]
+    return keys and keys[norm(k)] or nil
 end
 
 -- Addons that decide for others. Two signs, found in tables the settings scan otherwise skips:
@@ -915,7 +939,14 @@ local function WalkSource(src)
                                                 if r.offSet and type(v) == "string" and r.offSet[v:lower()] then
                                                     isOn = false
                                                 end
-                                                AddSetting(fr.owner or src.addon, r.cat, where, vtxt, isOn, ref, r.master)
+                                                -- onOnly: off, it says nothing (another part, on by default, stays)
+                                                if isOn or not r.onOnly then
+                                                    -- (a table read by its switch is its module's: Naowh's
+                                                    -- instanceTracker.enabled is NaowhForever_Utilities')
+                                                    local owner = fr.owner or src.addon
+                                                    if field then owner = ModuleOwner(owner, k) or owner end
+                                                    AddSetting(owner, r.cat, where, vtxt, isOn, ref, r.master)
+                                                end
                                             end
                                         end
                                     end
@@ -973,7 +1004,8 @@ local function GetLib(name)
 end
 
 -- saved settings whose name doesn't start with their addon's (the game doesn't tell an addon's SavedVariables)
-local SV_OWNER = { leaplusdb = "Leatrix_Plus", leamapsdb = "Leatrix_Maps" }
+local SV_OWNER = { leaplusdb = "Leatrix_Plus", leamapsdb = "Leatrix_Maps", mauttab = "MapUtils",
+    mauttabpc = "MapUtils" }
 
 local function CollectSources()
     local inv = ns.inventory
@@ -1757,6 +1789,25 @@ function ns.InitDB()
     for _, ch in pairs(db.changes) do
         if type(ch) == "table" and not ch.live then ch.live = time() end
     end
+    -- (after 1.5.7 a package's module settings became the module's, NaowhForever's qol NaowhForever_QoL's: a switch
+    -- turned off here moves with them, for Undo)
+    local moves = {}
+    for key, ch in pairs(db.changes) do
+        local addon, cat = key:match("^(.-)|(.+)$")
+        local mods = addon and MODULE_KEYS[addon]
+        if mods and type(ch) == "table" and type(ch.list) == "table" then
+            local mod
+            for _, r in ipairs(ch.list) do
+                for _, k in ipairs(type(r) == "table" and type(r.keys) == "table" and r.keys or {}) do
+                    mod = mod or (type(k) == "string" and mods[norm(k)]) or nil
+                end
+            end
+            if mod and not db.changes[mod .. "|" .. cat] then moves[#moves + 1] = { key, mod .. "|" .. cat } end
+        end
+    end
+    for _, m in ipairs(moves) do
+        db.changes[m[2]], db.changes[m[1]] = db.changes[m[1]], nil
+    end
     db.muted = db.muted or {} -- conflicts kept on purpose, no chat messages: [category] = { addons = {...}, when }
     db.dismissed = db.dismissed or {} -- conflicts put aside, at the bottom of the list: [category] = { addons, when }
     db.offSeen = db.offSeen or {} -- [addon|category] = when a scan first found its switch off in its own options
@@ -1874,6 +1925,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
         ns.Windows.Inspect()
     elseif msg == "map" then
         ns.Map.Inspect()
+    elseif msg == "reminders" then
+        ns.Reminders.Inspect()
     elseif msg == "report" then
         ns.UI.ShowCopy(ns.UI.ReportText())
     elseif msg == "reset" then
@@ -1890,6 +1943,7 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap tips|r: who wrote what on the last herb or ore tooltip, and the prices on the last item  ·  "
             .. "|cffffffff/overlap windows|r: which open windows show a known feature  ·  "
             .. "|cffffffff/overlap map|r: which addon puts which icons on the open map or the minimap  ·  "
+            .. "|cffffffff/overlap reminders|r: which addon shows which buff reminder on screen  ·  "
             .. "|cffffffff/overlap report|r: every conflict with its evidence, to copy into a bug report")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))
     else

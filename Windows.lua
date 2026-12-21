@@ -132,6 +132,7 @@ local function ByName(name)
         end
     end
 end
+ns.AddonByName = ByName -- (Reminders.lua)
 
 -- the addon that made a frame; nil for the game's own, this addon's, or one that can't be told. A tab LibAHTab made
 -- in the auction house belongs to the addon whose page it opens (frameRef).

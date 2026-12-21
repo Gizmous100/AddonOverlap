@@ -22,7 +22,9 @@
 --          loud = true: counts even when its name sounds like it only tunes a feature ("tooltip"); nonum = true: a
 --          number under that name is not the switch. off = {...}: for a setting that holds a choice, the values
 --          (lowercase) that mean the feature is off ("keep"). master = true: the addon's main switch for it; off, the
---          feature is off whatever its other settings say (Mastercraft's nodesWhen = "never").
+--          feature is off whatever its other settings say (Mastercraft's nodesWhen = "never"). onOnly = true: counts
+--          only when on, for one part of a feature whose other parts are on by default and not saved (Naowh's
+--          raidBuffs next to personalBuffs).
 -- kw       patterns for the addon's name / title / notes (lowercase).
 -- nm       patterns for the addon's name or title alone (lowercase, "$" = its end): "EllesmereUIBags" -> "bags".
 -- nkw      patterns that, found in the name / title / notes, rule a kw or nm match out ("threat meter" for meters).
@@ -71,7 +73,8 @@ ns.CATEGORIES = {
         hints = { "QUEST_DETAIL", "QUEST_ACCEPT_CONFIRM" },
         sv = { { p = "^automatequests$", ctx = { "leaplusdb" }, master = true },
                { p = "^autoaccept$", ctx = { "quest" }, nctx = NOT_QUEST }, "^autoacceptquests?$", "^autoquestaccept", "^acceptquests?$",
-               "^autoquests?$", "^questautoaccept", "^autopickup", "^automatequests?$", "^autochoosequests?$" },
+               "^autoquests?$", "^questautoaccept", "^autopickup", "^automatequests?$", "^autochoosequests?$",
+               { p = "^questaccept$", ctx = { "naowhforever" } } },
         kw = { "auto[%s%-]?accepts? %a* ?quests?", "accepts? quests? automatically", "automatically accepts? %a* ?quests?",
                "auto[%s%-]?quests?%f[%A]", "quest auto[%s%-]?accept" },
     },
@@ -83,7 +86,7 @@ ns.CATEGORIES = {
         sv = { { p = "^automatequests$", ctx = { "leaplusdb" }, master = true }, "^autochoosequests?$",
                "^autoturnin", { p = "^autocomplete$", nctx = NOT_TEXT }, "^autocompletequests?", "^autoquestcomplete",
                "^autohandin", "^autodeliver", "^autoquestturnin", "^turninquests?$", "^autoselectreward", "^autoreward",
-               "^autoturn" },
+               "^autoturn", { p = "^questturnin$", ctx = { "naowhforever" } } },
         kw = { "auto[%s%-]?turn[%s%-]?ins?", "auto[%s%-]?complete", "turns? in quests? automatically",
                "hand[%s%-]?ins? automatically", "auto[%s%-]?hand[%s%-]?in", "automatically turns? in",
                "automatically completes? %a* ?quests?" },
@@ -93,7 +96,8 @@ ns.CATEGORIES = {
         apis = { { "C_GossipInfo.SelectOption" }, { "C_GossipInfo.SelectOptionByIndex" } },
         triggers = { "GOSSIP_SHOW" }, hints = { "GOSSIP_SHOW" },
         sv = { "^autogossip", "^skipgossip", "^gossipskip", "^autoselectgossip", "^autoselectoption", "^skipdialog",
-               "^autodialog", "^automategossip$", "^autochoosegossip$" },
+               "^autodialog", "^automategossip$", "^autochoosegossip$",
+               { p = "^gossipauto$", ctx = { "naowhforever" } } },
         kw = { "skips? %a* ?gossip", "auto[%s%-]?gossip", "gossip skip", "skips? npc chat", "auto[%s%-]?selects? %a* ?gossip" },
     },
     {
@@ -135,7 +139,8 @@ ns.CATEGORIES = {
         key = "release", kind = "auto", name = "Auto-release spirit on death",
         apis = { { "RepopMe" } },
         triggers = { "PLAYER_DEAD" }, hints = {},
-        sv = { { p = "^autoreleasepvp$", ctx = { "leaplusdb" }, master = true }, "^autorelease", "^autorepop", "^releasespirit$" },
+        sv = { { p = "^autoreleasepvp$", ctx = { "leaplusdb" }, master = true }, "^autorelease", "^autorepop",
+               "^releasespirit$", { p = "^battlegroundrelease$", ctx = { "naowhforever" } } },
         kw = { "auto[%s%-]?releases? %a* ?spirit", "releases? %a* ?spirit automatically", "auto[%s%-]?release in" },
     },
     {
@@ -162,7 +167,8 @@ ns.CATEGORIES = {
                      "EQUIP_BIND_TRADEABLE_CONFIRM" },
         hints = { "LOOT_BIND_CONFIRM", "CONFIRM_LOOT_ROLL" },
         sv = { "^autoconfirm$", "^confirmbop", "^autobop", "^autoconfirmbind", "^autoconfirmloot", "^confirmbind",
-               "^skipbindconfirm", "^autoconfirmbop", "^confirmloot", "^noconfirmloot$" },
+               "^skipbindconfirm", "^autoconfirmbop", "^confirmloot", "^noconfirmloot$",
+               { p = "^lootbindconfirm$", ctx = { "naowhforever" } } },
         kw = { "auto[%s%-]?confirm", "confirms? %a* ?bind", "bind[%s%-]on[%s%-]pickup", "bop confirm", "confirms? bop" },
     },
     {
@@ -177,7 +183,7 @@ ns.CATEGORIES = {
         apis = { { "CancelDuel" } },
         triggers = { "DUEL_REQUESTED" }, hints = { "DUEL_REQUESTED" },
         sv = { "^declineduels?", "^autodeclineduels?", "^blockduels?", "^duelblock", "^noduels?$", "^rejectduels?",
-               "^autocancelduel", "^noduelrequests?$" },
+               "^autocancelduel", "^noduelrequests?$", { p = "^declinerequests$", ctx = { "naowhforever" } } },
         kw = { "declines? %a* ?duels?", "blocks? %a* ?duels?", "duel decline", "auto[%s%-]?decline", "no duels?" },
     },
     {
@@ -281,7 +287,7 @@ ns.CATEGORIES = {
         key = "questShare", kind = "auto", name = "Auto-share quests with the party",
         apis = { { "QuestLogPushQuest" } },
         triggers = {}, hints = {},
-        sv = { "^autoshare", "^sharequests?$", "^autopush" },
+        sv = { "^autoshare", "^sharequests?$", "^autopush", { p = "^questshare$", ctx = { "naowhforever" } } },
         kw = { "auto[%s%-]?share", "shares? quests? automatically", "auto[%s%-]?push" },
     },
     {
@@ -307,8 +313,9 @@ ns.CATEGORIES = {
       nm = { "%f[%a]bags?$", "^bagnon", "^baganator", "^ark ?inventory", "^combuctor", "^one ?bag" },
       -- (Titan Panel's "Bag" shows the free slots on its bar)
       nkw = { "titan panel" },
-      -- PetSkillScout's own inventory window, in place of the game's bags (its notes speak only of hunter pets)
-      sv = { { p = "^ownbags$", ctx = { "petskillscout" } } } },
+      -- PetSkillScout's own inventory window, in place of the game's bags (its notes speak only of hunter pets);
+      -- a bags module's switch (Naowh Forever's bags.enabled)
+      sv = { { p = "^ownbags$", ctx = { "petskillscout" } }, { p = "^enabled$", ctx = { "/bags$" } } } },
     { key = "questTracker", kind = "feature", name = "Quest tracker",
       sv = { "^trackerenabled$", "^questtracker$", "^enabletracker$", "^questtrackerenabled$",
              { p = "^tracker$", ctx = { "quest" } } },
@@ -369,7 +376,8 @@ ns.CATEGORIES = {
       sv = { { p = "^tipprice$", ctx = { "mastercraft" } }, { p = "^tooltip$", ctx = { "goldscout" }, loud = true },
              { p = "^auctiontooltips?$", loud = true }, { p = "^markettooltip$", ctx = { "auctionmaster" }, loud = true },
              { p = "^minbuyout$", ctx = { "moduletooltips" } }, { p = "^marketvalue$", ctx = { "moduletooltips" } },
-             { p = "^tooltipprice$", ctx = { "cheapupgrades" }, loud = true }, All4OneTip() },
+             { p = "^tooltipprice$", ctx = { "cheapupgrades" }, loud = true }, All4OneTip(),
+             { p = "^ahtooltip$", ctx = { "naowhforever" }, loud = true } },
       kw = { "auction %a* ?prices? %a* ?tooltips?", "auction house values? %a* ?tooltips?", "auction data in tooltips?" } },
     -- what a vendor pays (the game shows it too, as "Sell Price"): TradeSkillMaster "Vendor Sell Price", Mastercraft
     -- "Vendor", AuctionMaster "Vendor:", All4One "Vendor pays:"
@@ -391,7 +399,8 @@ ns.CATEGORIES = {
              { p = "^showtotalitemcount$", ctx = { "altoholic" }, loud = true },
              { p = "^ownedtooltip$", ctx = { "mastercraft" }, loud = true },
              { p = "inventorytooltipformat$", ctx = { "tradeskillmaster" }, loud = true, nonum = true },
-             { p = "^tooltipextracounts$", ctx = { "monrabagsystem" }, loud = true } },
+             { p = "^tooltipextracounts$", ctx = { "monrabagsystem" }, loud = true },
+             { p = "^altcounts$", ctx = { "naowhforever" } } },
       kw = { "item counts? %a* ?tooltips?", "inventory tooltips?" } },
     -- who makes it: Mastercraft "Crafted  Leatherworking", ItemTree "Made by Leatherworking" (the game's own
     -- "<Made by Name>" on a crafted item is not counted). Their switches also turn other lines off: hints only.
@@ -408,6 +417,18 @@ ns.CATEGORIES = {
     { key = "protect", kind = "feature", name = "Items kept from selling (protect, keep tags)", watch = "tips",
       seenOn = "on item tooltips",
       kw = { "never sell", "item protection", "protected items" } },
+    -- "SpellID 1234", "Item ID: 6948" under a spell, an aura or an item: EllesmereUI (on unless turned off), Naowh
+    -- Forever's Tooltips card (tooltipDisplay, on by default, then one switch for each kind of ID), idTip (the whole
+    -- addon)
+    { key = "idTips", kind = "feature", name = "Spell and item IDs on tooltips", watch = "tips",
+      seenOn = "on item and spell tooltips",
+      sv = { "^showspellids?$", "^showitemids?$", { p = "^spellids?ontooltips?$", loud = true },
+             { p = "^tooltipdisplay$", ctx = { "naowhforever" }, master = true, loud = true },
+             { p = "^tooltipspellid$", ctx = { "naowhforever" }, loud = true },
+             { p = "^tooltipitemid$", ctx = { "naowhforever" }, loud = true },
+             { p = "^tooltipnpcid$", ctx = { "naowhforever" }, loud = true } },
+      kw = { "ids? to %a* ?tooltips?", "ids? on %a* ?tooltips?", "ids? in %a* ?tooltips?", "tooltip ids?" },
+      nm = { "^idtips?$", "^tooltip ?ids?$" } },
     { key = "dialog", kind = "feature", name = "NPC dialogue (dialogue window / keys)",
       kw = { "dialogue ui", "dialogue box", "dialog box", "talk window", "talk ?box", "talking head", "quest dialogue %a* ?window", "replaces? %a* ?quest dialogue",
              "npc dialogue", "immersion", "dialog ?key", "hit a key", "press a key" } },
@@ -416,9 +437,11 @@ ns.CATEGORIES = {
       nm = { "%f[%a]meters?$" },
       nkw = { "threat meters?" } },
     { key = "threat", kind = "feature", name = "Threat meter",
+      sv = { { p = "^enabled$", ctx = { "/threatmeter$" } } },
       kw = { "threat meters?", "threat bars?", "threat display", "aggro meter", "threat tracking", "tiny ?threat" },
       nm = { "^threat ?classic", "^omen%f[%A]", "^omen$", "tiny ?threat" } },
     { key = "lootRolls", kind = "feature", name = "Loot roll window",
+      sv = { { p = "^lootrolls$", ctx = { "naowhforever" } }, { p = "^lootrollbars$", ctx = { "naowhforever" } } },
       kw = { "loot rolls?", "roll window", "need ?/ ?greed", "group loot window" } },
     -- who in the raid gets an item, by a vote or a sale: RCLootCouncil, Gargul (GDKP, soft reserves), EllesmereUI
     -- Simple Loot Council. Two of them in one raid each ask and announce.
@@ -428,6 +451,34 @@ ns.CATEGORIES = {
       kw = { "seamless world map", "world map,", "world ?map replacement", "map replacement", "magnify",
              "zone stitched", "enhancements for your maps", "map enhancements?", "better world map", "free[%s%-]zoom" },
       nm = { "^leatrix ?maps", "^mapster" } },
+    -- what the fog hides on the world map: EllesmereUI Forever Essentials, Naowh Forever (on by default), MapUtils and
+    -- Leatrix Maps (both on by default, saved), Mapster's FogClear (a module, on unless turned off)
+    { key = "mapReveal", kind = "feature", name = "Unexplored areas on the world map",
+      sv = { { p = "^worldmapreveal$", ctx = { "ellesmereuidb" } }, { p = "^mapunexplored$", ctx = { "naowhforever" } },
+             "^revealmap$", "^showunexplored", "^revealunexplored", { p = "^fogclear$", ctx = { "mapster" } } },
+      kw = { "unexplored areas?", "unexplored parts?", "reveals? the map", "reveals? the world ?map",
+             "reveals? %a* ?unexplored", "map reveal", "fog of war", "removes? %a* ?fog" },
+      nm = { "^mapster", "fog ?clear", "^reveal ?map", "^unexplored" } },
+    -- watch = "map": an addon's text of x, y numbers on the world map's frame (Map.lua). TomTom (player and cursor),
+    -- Questie (in the map's title) and OpenMap (its own bar), all three on by default; MapUtils, Leatrix Maps,
+    -- EllesmereUI QoL, Mapster's Coords module. (The game's own coordinates, its worldMapShow...Coords settings, are
+    -- not an addon's: OpenMap turns them off while its own show.)
+    { key = "mapCoords", kind = "feature", name = "Coordinates on the world map", watch = "map",
+      clashText = "On the world map at once %d×: %s",
+      sv = { { p = "^mapcoords$", ctx = { "ellesmereuidb" } }, { p = "^playerenable$", ctx = { "/mapcoords" } },
+             { p = "^cursorenable$", ctx = { "/mapcoords" } }, { p = "^mapcoordinatesenabled$", ctx = { "questie" } },
+             { p = "^coordswidgetshown$", ctx = { "mauttab" } }, { p = "^showcoords$", ctx = { "leamapsdb" } },
+             { p = "^coords$", ctx = { "mapster", "openmapdb" } }, "^worldmapcoord", "^showmapcoord" },
+      kw = { "map coordinates", "coordinates on %a* ?%a* ?map", "cursor coordinates", "player coordinates",
+             "coords on %a* ?%a* ?map" },
+      nm = { "^mapster", "^map ?coords?$", "coordinates$" } },
+    -- level ranges (and the fishing skill a zone needs) written on the world map: EllesmereUI, Naowh Forever, MapUtils,
+    -- Leatrix Maps and OpenMap (on its hover label; the last three on by default)
+    { key = "zoneLevels", kind = "feature", name = "Zone levels on the world map (and fishing skill)",
+      sv = { "^zonelevels$", "^showzonelevels$", "^fishinglevels$", "^showfishinglevels$",
+             { p = "^mapfishing$", ctx = { "naowhforever" } } },
+      kw = { "zone levels?", "zone level ranges?", "level ranges? %a* ?%a* ?map", "fishing levels?",
+             "fishing skill on %a* ?%a* ?map" } },
     { key = "minimap", kind = "feature", name = "Minimap (look / replacement)",
       kw = { "new age minimap", "square minimap", "minimap replacement", "minimap skin", "minimap styling",
              "styled minimap", "sexymap" },
@@ -435,14 +486,31 @@ ns.CATEGORIES = {
     { key = "minimapButtons", kind = "feature", name = "Minimap button collector",
       -- loud: "button" on other settings only tunes a feature
       sv = { { p = "^combineaddonbuttons$", loud = true }, { p = "^minimapbuttonbag$", loud = true },
-             { p = "^collectminimapbuttons$", loud = true } },
+             { p = "^collectminimapbuttons$", loud = true },
+             { p = "^minimapbuttons$", ctx = { "naowhforever" }, loud = true } },
       kw = { "collects %a* ?minimap buttons", "combines? %a* ?minimap buttons", "minimap button bag",
              "minimap button collector", "button bag", "button collector", "button bin" },
       nm = { "^minimap ?button ?button", "^mbb$", "^minimap ?button ?bag", "^button ?bin" } },
-    -- a bar of small readouts (clock, gold, bag space) fed by LibDataBroker: Titan Panel, EllesmereUI DataBars
+    -- a bar of small readouts (clock, gold, bag space) fed by LibDataBroker: Titan Panel, EllesmereUI DataBars,
+    -- Naowh Forever's Top Bar
     { key = "infoBar", kind = "feature", name = "Info bar (clock, gold, bag space…)",
+      sv = { { p = "^enabled$", ctx = { "/topbar$" } } },
       kw = { "information bar", "info ?bar", "display bars to show", "data ?broker display", "titan panel" },
       nm = { "^chocolate ?bar", "^bazooka" } },
+    -- an XP bar of an addon's own: Naowh Forever (on by default), EllesmereUI's action bars (shown unless "never"),
+    -- Bartender4's status bar (XP and reputation, off by default), Dominos Progress (the whole addon)
+    { key = "xpBar", kind = "feature", name = "XP bar",
+      sv = { { p = "^xpbar$", ctx = { "naowhforever" } }, { p = "^barvisibility$", ctx = { "/xpbar" } },
+             { p = "^enabled$", ctx = { "statustrackingbar" } }, "^showxpbar$", "^xpbarenabled$", "^enablexpbar$",
+             "^experiencebar$" },
+      kw = { "%f[%a]xp bar", "experience bar", "%f[%a]exp bar" },
+      nm = { "^dominos ?progress", "xp ?bar$", "experience ?bar$" } },
+    { key = "repBar", kind = "feature", name = "Reputation bar",
+      sv = { { p = "^repbar$", ctx = { "naowhforever" } }, { p = "^barvisibility$", ctx = { "/repbar" } },
+             { p = "^enabled$", ctx = { "statustrackingbar" } }, "^showrepbar$", "^repbarenabled$", "^enablerepbar$",
+             "^reputationbar$" },
+      kw = { "reputation bar", "%f[%a]rep bar" },
+      nm = { "^dominos ?progress", "rep ?bar$", "reputation ?bar$" } },
     { key = "navigation", kind = "feature", name = "Navigation and waypoint arrow",
       kw = { "waypoints?", "navigation assistant", "line to your pin", "shortest path", "fastest way", "arrow to",
              "crazy ?arrow" },
@@ -456,14 +524,17 @@ ns.CATEGORIES = {
     -- what makes herbs, ore and quest objects stand out in the world: Forever Loot Sparkles (and its Herbs & Ores),
     -- Lueur's glow
     { key = "nodeGlow", kind = "feature", name = "Glow or sparkles on herbs, ore and quest objects",
+      sv = { { p = "^enabled$", ctx = { "/glimmer$" } } }, -- (Naowh Forever's Glimmer)
       -- (not Polestar's ground trail, "sparkles ahead of you along your route")
       kw = { "sparkle effect", "sparkles on", "loot sparkles?", "glow as you approach", "makes ore veins" } },
     { key = "rotation", kind = "feature", name = "Rotation helper (next spell hint)",
       kw = { "rotation", "priority helper", "sequencer", "one[%s%-]button dps", "one[%s%-]button macro", "next ability" } },
     { key = "auction", kind = "feature", name = "Auction house: selling and prices",
+      sv = { { p = "^enabled$", ctx = { "/market$" } } }, -- (Naowh Forever's Market)
       kw = { "manage auctions", "auction house selling", "gold making", "price statistics", "auction house costs",
              "your auctions", "post auctions", "auction posting", "auctionator" } },
     { key = "dungeonJournal", kind = "feature", name = "Dungeon journal / boss loot",
+      sv = { { p = "^enabled$", ctx = { "/journal$" } } }, -- (Naowh Forever's Dungeon Journal)
       kw = { "dungeon journal", "loot from the bosses", "bosses, loot", "boss, loot", "bosses and loot", "every dungeon",
              "dungeons, quests", "loot tables?", "atlas ?loot", "loot journal", "bosses drop" },
       nm = { "^dungeon ?journal$" },
@@ -486,13 +557,18 @@ ns.CATEGORIES = {
     -- win: a tab or page in the auction house that lists upgrades to buy (Cheap Upgrades' "Upgrades" tab, the
     -- "Cheap Upgrades" view of OneForAll's OFA tab)
     { key = "upgrades", kind = "feature", name = "Gear upgrades (compare, arrows)",
+      -- (Naowh Forever's Stat Weights, off by default, and its upgrade marks)
+      sv = { { p = "^enabled$", ctx = { "/statweights$" }, master = true },
+             { p = "^upgrademarks$", ctx = { "naowhforever" } } },
       kw = { "gear upgrades?", "find upgrades", "compare items", "upgrade tags", "marks upgrades", "upgrade arrows?",
              "item upgrades?", "best[%s%-]in[%s%-]slot", "best upgrades" },
       win = { { "^%a* ?upgrades$", where = "the auction house" } } },
     { key = "professions", kind = "feature", name = "Profession leveling / recipes",
+      sv = { { p = "^enabled$", ctx = { "/professions$" } } }, -- (Naowh Forever's Professions)
       kw = { "to level %a* ?professions?", "levell?ing %a* ?professions?", "skill[%s%-]?ups?",
              "professions? window", "profession leveling", "recipes, reagents" } },
     { key = "levelingGuide", kind = "feature", name = "Leveling guide (steps, routes)",
+      sv = { { p = "^enabled$", ctx = { "/journeys$" } } }, -- (Naowh Forever's Journeys)
       kw = { "levell?ing guides?", "levell?ing routes?", "guide addon", "questing guides?", "zygor", "guidelime",
              "tour ?guide" },
       nm = { "^rxp ?guides", "^rested ?xp", "^polestar", "^wow ?pro" },
@@ -503,6 +579,7 @@ ns.CATEGORIES = {
     { key = "macros", kind = "feature", name = "Macro editor",
       kw = { "macro builder", "macro list", "macro editor", "macros? editor", "macro assist" } },
     { key = "layers", kind = "feature", name = "Layer switching",
+      sv = { { p = "^layerswap$", ctx = { "naowhforever" } } }, -- (Naowh: accepts the layer swap prompt)
       kw = { "switch layers?", "layer swap", "layering", "%f[%a]layer you", "which layer", "layer hop", "change layers?" },
       nm = { "%f[%a]layer" } },
     { key = "friends", kind = "feature", name = "Friends list",
@@ -513,6 +590,7 @@ ns.CATEGORIES = {
       kw = { "chat enhancements", "chat frame", "chat window", "chat tabs", "chat focus", "chat addon" },
       nm = { "%f[%a]chat$", "^prat%f[%A]", "^prat$", "^chattynator" } },
     { key = "groupFinder", kind = "feature", name = "Group finder (LFG)",
+      sv = { { p = "^enabled$", ctx = { "/groupfinder$" } } },
       kw = { "group finder", "premade group", "%f[%a]lfg%f[%A]", "looking for group" } },
     { key = "unitFrames", kind = "feature", name = "Unit frames",
       kw = { "unit ?frames" },
@@ -527,19 +605,39 @@ ns.CATEGORIES = {
       kw = { "action ?bars? addon", "action ?bars? replacement", "replaces? %a* ?action ?bars", "action ?bars? mod" },
       nm = { "%f[%a]action ?bars?$", "^bartender", "^dominos" } },
     { key = "frameMover", kind = "feature", name = "Moving game windows (frame movers)",
+      sv = { { p = "^movewindows$", ctx = { "naowhforever" } } },
       kw = { "move any", "frames? movea?ble", "windows? movea?ble", "move %a* ?blizzard", "frame mover",
              "move %a* ?frames?", "drag and drop %a* ?frames?" },
       nm = { "^blizz ?move", "^move ?any", "^mover$" } },
     { key = "cooldowns", kind = "feature", name = "Cooldowns (manager / timers)",
       kw = { "cooldown manager", "%f[%a]cdm%f[%A]", "cooldown tracker", "cooldown timers?", "omnicc" } },
-    { key = "buffs", kind = "feature", name = "Buff reminders",
-      kw = { "buff reminders?", "raid buffs?", "consumables? reminders?", "missing buffs?" } },
+    -- watch = "screen": Reminders.lua looks at the icons on screen for a buff you lack or a tracking that is off,
+    -- shown by two addons at once (EllesmereUI's AuraBuff Reminders, Naowh Forever's Buff Reminders and Tracking
+    -- Reminder). Naowh: auraBuffs.enabled (its master), personalBuffs (on by default), raidBuffs;
+    -- professions.gatherReminder; trackingReminder.enabled (racial and class tracking, off by default).
+    { key = "buffs", kind = "feature", name = "Buff reminders (a buff you lack, tracking off)", watch = "screen",
+      sv = { { p = "^enabled$", ctx = { "/aurabuffs$" }, master = true },
+             { p = "^personalbuffs$", ctx = { "/aurabuffs$" } },
+             { p = "^raidbuffs$", ctx = { "/aurabuffs$" }, onOnly = true },
+             { p = "^gatherreminder$", ctx = { "/professions$" }, onOnly = true },
+             { p = "^enabled$", ctx = { "/trackingreminder$" } } },
+      kw = { "buff reminders?", "raid buffs?", "consumables? reminders?", "missing buffs?", "tracking reminders?" } },
+    -- a warning when your gear is about to break: EllesmereUI QoL (on unless turned off), Naowh Forever. loud: "warn"
+    -- on other settings only tunes a feature.
+    { key = "durability", kind = "feature", name = "Low durability warning",
+      sv = { { p = "^repairwarning$", ctx = { "ellesmereui" }, loud = true },
+             { p = "^durability$", ctx = { "naowhforever" } }, { p = "^durabilitywarning", loud = true },
+             { p = "^lowdurability", loud = true }, { p = "^durabilityalert", loud = true },
+             { p = "^warndurability", loud = true }, { p = "^repairreminder", loud = true } },
+      kw = { "low durability", "durability warning", "durability alert", "repair warning", "repair reminder" } },
     { key = "flightTimer", kind = "feature", name = "Flight timer",
-      sv = { "^showflighttimes?$" },
+      sv = { "^showflighttimes?$", { p = "^flighttimer$", ctx = { "naowhforever" } } },
       kw = { "flight timer", "flight time" } },
     { key = "alts", kind = "feature", name = "Alts (data from all your characters)",
+      sv = { { p = "^characters$", ctx = { "naowhforever" } } }, -- (Naowh's Characters window)
       kw = { "your alts", "%f[%a]alts%f[%A]", "all your characters", "across characters", "other characters" } },
     { key = "rares", kind = "feature", name = "Rare mob scanner",
+      sv = { { p = "^rarealert$", ctx = { "naowhforever" } } },
       kw = { "rare npcs?", "rare ?scanner", "rare mobs?", "rare spawns?", "where rares" },
       nm = { "^silver ?dragon" } },
     { key = "bossMods", kind = "feature", name = "Boss mods (encounter alerts)",
@@ -552,6 +650,7 @@ ns.CATEGORIES = {
       kw = { "spell activation", "proc glow", "glow buttons", "overlays? and glow", "proc alerts?",
              "lights up your action ?bars" } },
     { key = "trainerInfo", kind = "feature", name = "Trainer: what you can learn",
+      sv = { { p = "^enabled$", ctx = { "/training$" } } }, -- (Naowh Forever's Training)
       kw = { "class[%s%-]trainer", "your trainer", "what'?s training", "available at your", "you can learn at",
              "what to train", "training planner" },
       win = { "^what'?s training%??$", "^what can i train%??$", "^what can i learn", "^class trainer %- ",
@@ -565,6 +664,7 @@ ns.CATEGORIES = {
       kw = { "pet skills?", "pet abilities", "hunter pets?", "tamed pets?", "pet ?skill" },
       win = { "^hunter pets$" } },
     { key = "libraryBooks", kind = "feature", name = "Library books (where they are, turn-ins)",
+      sv = { { p = "^enabled$", ctx = { "/discovery$" } } }, -- (Naowh Forever's Discovery)
       kw = { "library books?" },
       win = { "^library books?$" } },
     { key = "guild", kind = "feature", name = "Guild hub",

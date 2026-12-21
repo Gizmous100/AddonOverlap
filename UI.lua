@@ -453,8 +453,10 @@ local function EntryParts(e, opts, cat)
     local act = e.action
     -- seen over units / on tooltips, not an action
     local onScreen = act and act.kind == "window" -- a window, tab or button of it was seen (Windows.lua)
-    local plates = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map" or onScreen
-    local where = onScreen and "on screen" or cat.watch == "tips" and (cat.seenOn or "on node tooltips")
+    local plates = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map" or cat.watch == "screen"
+        or onScreen
+    local where = (onScreen or cat.watch == "screen") and "on screen"
+        or cat.watch == "tips" and (cat.seenOn or "on node tooltips")
         or cat.watch == "map" and "on the map" or "on nameplates"
     if e.change then
         parts[#parts + 1] = { text = ("|cff5ad75aturned off here (%s)|r"):format(Date(e.change.when)) }
@@ -570,10 +572,11 @@ local function CatBlock(r, opts, full)
     local clash, clashWhen
     local seen = r.seen
     if seen and (seen.clash or 0) > 0 then
-        local seenOn = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map"
-        clash = ((cat.watch == "plates" and "Over the same unit %d×: %s")
+        local seenOn = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map" or cat.watch == "screen"
+        clash = (cat.clashText or (cat.watch == "plates" and "Over the same unit %d×: %s")
             or (cat.watch == "tips" and "On the same tooltip %d×: %s")
-            or (cat.watch == "map" and "On the same spots %d×: %s") or "At the same moment %d×: %s")
+            or (cat.watch == "map" and "On the same spots %d×: %s")
+            or (cat.watch == "screen" and "On screen at once %d×: %s") or "At the same moment %d×: %s")
             :format(seen.clash, seen.clashWith or "?")
         clashWhen = seenOn and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
             or ("last: %s"):format(Date(seen.clashAt))

@@ -7,7 +7,7 @@ A World of Warcraft addon (WoW Forever) that finds addons doing the same job. Ex
 - quest marks drawn twice over a mob;
 - three addons each opening their own bag window.
 
-It shows the evidence for each hit and lets you switch the duplicate off from the same window.
+It shows the evidence for each hit and lets you switch the duplicate off from the same window. Use it as an addon conflict checker: it finds duplicate features, the same thing shown twice, and addons you no longer need.
 
 Type `/overlap` in game, or click the minimap button.
 
@@ -23,7 +23,7 @@ Type `/overlap` in game, or click the minimap button.
 
 ## What it finds
 
-Addon Overlap checks 90 categories:
+Addon Overlap checks 97 categories:
 
 - **Automatic actions (28).** Things addons do on their own:
   - selling grey items, repairing gear;
@@ -34,7 +34,7 @@ Addon Overlap checks 90 categories:
   - scanning the auction house when it opens;
   - turning on Find Herbs or Find Minerals on the minimap;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (62).** Bags, quest trackers, dungeon journals, dungeon maps, dungeon run trackers, trainer spell lists, talent planners, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, glow or sparkles on herbs and ore, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling), gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, loot councils, info bars, gathering, group finder, chat and more.
+- **Similar modules and windows (69).** Bags, quest trackers, dungeon journals, dungeon maps, dungeon run trackers, trainer spell lists, talent planners, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, glow or sparkles on herbs and ore, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling, spell and item IDs), buff reminders shown twice on screen, coordinates, unexplored areas and zone levels on the world map, XP and reputation bars, low durability warnings, gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, loot councils, info bars, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -57,9 +57,11 @@ Each hit carries its evidence, strongest first:
 
 **Herb and ore tooltips.** It notes which addon wrote each line of a gathering node's tooltip. When two addons write the same number there, such as the skill the node needs ("Requires 245", "Mining 245"), it flags them.
 
-**Item tooltips.** On an item's tooltip it looks for a few kinds of lines: an auction price ("Min Buyout", "GoldScout AH"), a vendor price, what you paid ("Last paid", "Purchased"), how many you have ("Total owned", "Equipped: 1"), who makes it ("Crafted", "Made by"), best in slot ("BiS", "Rank #6") and items kept from selling ("Protected: never sold", ItemTree's "Keep"). When two addons each write a line of the same kind on the same item, it flags them.
+**Item tooltips.** On an item's tooltip it looks for a few kinds of lines: an auction price ("Min Buyout", "GoldScout AH"), a vendor price, what you paid ("Last paid", "Purchased"), how many you have ("Total owned", "Equipped: 1"), who makes it ("Crafted", "Made by"), best in slot ("BiS", "Rank #6"), items kept from selling ("Protected: never sold", ItemTree's "Keep") and IDs ("SpellID 1234", "Item ID: 6948"). When two addons each write a line of the same kind on the same item, it flags them. On the tooltip of a spell or an aura it compares only the ID lines.
 
-**The map.** While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.
+**The map.** While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose. It also reads the text addons put on the world map's frame: two addons showing coordinates there ("45.2, 33.8") are flagged.
+
+**Buff reminders.** Out of combat, it looks at the icons on screen for a buff you lack (one of your own, or one others cast, such as Fortitude) or a tracking that is off (Find Herbs). The same icon shown by two addons for 8 seconds or more is flagged. Action bars, bag slots, windows, nameplates, party frames, the map and the minimap don't count, and neither does a buff you have.
 
 **Windows, tabs and buttons.** It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips, including tooltips an addon draws itself. A page that an addon lays over a game window, such as the spellbook, counts as being in that window. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it. Two addons seen with the same kind of window, or two tabs for the same thing on the spellbook or in the auction house, are flagged.
 
@@ -88,7 +90,8 @@ To take a conflict out of the list, click **Dismiss** on its card: for one you c
 | `/overlap plates` | which addon draws what over your target |
 | `/overlap tips` | which addon wrote each line of the last herb or ore tooltip, and the lines it compares on the last item tooltip |
 | `/overlap windows` | which open windows show a feature it knows by its heading |
-| `/overlap map` | which addon puts which icons on the open world map (or the minimap), and the spots two of them share |
+| `/overlap map` | which addon puts which icons on the open world map (or the minimap), the spots two of them share, and who shows coordinates |
+| `/overlap reminders` | which addon shows which buff reminder on screen now |
 | `/overlap quiet` | chat messages on or off |
 | `/overlap keys` | watching key presses on or off |
 | `/overlap minimap` | minimap button on or off |
@@ -104,7 +107,7 @@ To take a conflict out of the list, click **Dismiss** on its card: for one you c
 
 ## Reporting a problem
 
-Open an issue. In the addon window, click **Copy report** (or type `/overlap report`), press Ctrl+C and paste the text into the issue, with a screenshot. The report lists every conflict with its evidence: the addons' versions, what each was seen doing and when, its settings, and what was turned off. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node or the item; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open.
+Open an issue. In the addon window, click **Copy report** (or type `/overlap report`), press Ctrl+C and paste the text into the issue, with a screenshot. The report lists every conflict with its evidence: the addons' versions, what each was seen doing and when, its settings, and what was turned off. For nameplate problems, also add the output of `/overlap plates` over the mob; for tooltips, `/overlap tips` after hovering the node or the item; for windows, `/overlap windows` with them open; for the map, `/overlap map` with the map open; for buff reminders, `/overlap reminders` while they show.
 
 ## Files
 
@@ -116,7 +119,8 @@ Open an issue. In the addon window, click **Copy report** (or type `/overlap rep
 | `Plates.lua` | the nameplate check and `/overlap plates` |
 | `Tooltips.lua` | the herb and ore tooltip check, the repeated lines on item tooltips, and `/overlap tips` |
 | `Windows.lua` | window headings and button tooltips, and `/overlap windows` |
-| `Map.lua` | icons on the world map and the minimap, and `/overlap map` |
+| `Map.lua` | icons and coordinates on the world map, icons on the minimap, and `/overlap map` |
+| `Reminders.lua` | buff reminder icons on screen, and `/overlap reminders` |
 | `Hints.lua` | where other addons keep their own switch for a feature, named as their options name it |
 | `Minimap.lua` | the minimap button |
 

@@ -1,10 +1,11 @@
 <h1>Addon Overlap</h1>
 <p>Do two of your addons sell your junk? Draw quest marks twice over one mob? Write the same auction price under every item?</p>
 <p><strong>Addon Overlap</strong> finds addons that do the same job. It shows the evidence for each hit and lets you switch the duplicate off from the same window.</p>
+<p>Use it as an addon conflict checker: it finds duplicate features, the same thing shown twice, and addons you no longer need.</p>
 <p>Type <code>/overlap</code> or click the minimap button.</p>
 
 <h2>What it finds</h2>
-<p>90 kinds of overlap, in two groups.</p>
+<p>97 kinds of overlap, in two groups.</p>
 <ul>
 <li><strong>Automatic actions:</strong> things addons do on their own (28 kinds):
 <ul>
@@ -18,14 +19,17 @@
 <li>mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.</li>
 </ul>
 </li>
-<li><strong>Similar modules and windows:</strong> features that several addons offer (62 kinds):
+<li><strong>Similar modules and windows:</strong> features that several addons offer (69 kinds):
 <ul>
 <li>bags, quest trackers, leveling guides, dungeon journals, dungeon maps, dungeon run trackers;</li>
 <li>trainer spell lists, "what can I learn" tabs in the spellbook, talent planners, library books;</li>
 <li>quest marks on nameplates;</li>
 <li>quest marks, herbs and ore, guild members and other icons marked twice on the map;</li>
 <li>the skill on herb and ore tooltips, glow or sparkles on herbs and ore;</li>
-<li>what item tooltips repeat: auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling;</li>
+<li>what item tooltips repeat: auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling, spell and item IDs;</li>
+<li>buff reminders shown twice on screen;</li>
+<li>coordinates, unexplored areas and zone levels on the world map;</li>
+<li>XP and reputation bars, low durability warnings;</li>
 <li>gear upgrade tabs in the auction house, auction tools;</li>
 <li>damage and threat meters, maps, minimap and minimap button collectors, frame movers;</li>
 <li>unit and raid frames, nameplates, action bars, boss mods, loot councils, info bars, gathering, group finder, chat and more.</li>
@@ -65,14 +69,20 @@
 <li>how many you have, and on which character ("Total owned", "Equipped: 1");</li>
 <li>who makes it ("Crafted", "Made by");</li>
 <li>best in slot, or the rank for your spec ("BiS", "Rank #6");</li>
-<li>an item kept from selling ("Protected: never sold", ItemTree's "Keep"). Each addon keeps its own list, so an item kept in one can still be sold by another addon's junk selling. This card has no <strong>Turn off</strong>: switching a protection off would leave its items to be sold.</li>
+<li>an item kept from selling ("Protected: never sold", ItemTree's "Keep"). Each addon keeps its own list, so an item kept in one can still be sold by another addon's junk selling. This card has no <strong>Turn off</strong>: switching a protection off would leave its items to be sold;</li>
+<li>an ID ("SpellID 1234", "Item ID: 6948"). On the tooltip of a spell or an aura only these lines count.</li>
 </ul>
 <p>When two addons each write a line of the same kind on the same item, it flags them.</p>
 <p><code>/overlap tips</code> shows which addon wrote each line of the last herb or ore tooltip, and the lines it compares on the last item tooltip.</p>
 
 <h2>Icons on the map</h2>
 <p>While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.</p>
-<p><code>/overlap map</code> lists which addon puts which icons on the open map, and the spots two of them share.</p>
+<p>It also reads the text addons put on the world map's frame: two addons showing coordinates there ("45.2, 33.8") are flagged.</p>
+<p><code>/overlap map</code> lists which addon puts which icons on the open map, the spots two of them share, and who shows coordinates.</p>
+
+<h2>Buff reminders on screen</h2>
+<p>Out of combat, it looks at the icons on screen for a buff you lack (one of your own, or one others cast, such as Fortitude) or a tracking that is off (Find Herbs). The same icon shown by two addons for 8 seconds or more is flagged. Action bars, bag slots, windows, nameplates, party frames, the map and the minimap don't count, and neither does a buff you have.</p>
+<p><code>/overlap reminders</code> shows which addon shows which reminder on screen now.</p>
 
 <h2>Windows, tabs and buttons</h2>
 <p>It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips, including tooltips an addon draws itself. A page that an addon lays over a game window, such as the spellbook, counts as being in that window. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it.</p>
@@ -107,7 +117,8 @@
 <tr><td><code>/overlap plates</code></td><td>which addon draws what over your target</td></tr>
 <tr><td><code>/overlap tips</code></td><td>which addon wrote each line of the last herb or ore tooltip, and the lines it compares on the last item tooltip</td></tr>
 <tr><td><code>/overlap windows</code></td><td>which open windows show a feature it knows by its heading</td></tr>
-<tr><td><code>/overlap map</code></td><td>which addon puts which icons on the open world map (or the minimap), and the spots two of them share</td></tr>
+<tr><td><code>/overlap map</code></td><td>which addon puts which icons on the open world map (or the minimap), the spots two of them share, and who shows coordinates</td></tr>
+<tr><td><code>/overlap reminders</code></td><td>which addon shows which buff reminder on screen now</td></tr>
 <tr><td><code>/overlap quiet</code></td><td>chat messages on or off</td></tr>
 <tr><td><code>/overlap keys</code></td><td>watching key presses on or off</td></tr>
 <tr><td><code>/overlap minimap</code></td><td>minimap button on or off</td></tr>
@@ -131,7 +142,8 @@
 <li>nameplates: the output of <code>/overlap plates</code> over the mob;</li>
 <li>tooltips: <code>/overlap tips</code> after hovering the node or the item;</li>
 <li>windows: <code>/overlap windows</code> with them open;</li>
-<li>the map: <code>/overlap map</code> with the map open.</li>
+<li>the map: <code>/overlap map</code> with the map open;</li>
+<li>buff reminders: <code>/overlap reminders</code> while they show.</li>
 </ul>
 <p>Source code: <a href="https://github.com/Gizmous100/AddonOverlap">github.com/Gizmous100/AddonOverlap</a> (MIT license).</p>
 <p><em>The code font is <a href="https://www.jetbrains.com/lp/mono/">JetBrains Mono</a>, under the SIL Open Font License 1.1.</em></p>

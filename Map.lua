@@ -411,10 +411,91 @@ local function LookMinimap(all)
     return icons, place, looked
 end
 
+------------------------------------------------------------------------------------------------ coordinates
+-- Coordinates on the world map: an addon's text on the map's frame (its border, title bar and overlays, not the map
+-- itself) that is one or two pairs of numbers from 0 to 100 among words: "45.2, 33.8", EllesmereUI's "P: 45, 33",
+-- "Cursor: 12.3, 45.6", TomTom's "Elwynn Forest: 45.20, 33.80". Each addon seen showing them is recorded (mapCoords),
+-- two at once as shown twice. Text an addon writes into the game's own title (Questie) is the game's text here: its
+-- setting tells.
+local MAX_COORD_NODES = 4000
+local COORDS_EVERY = 6 -- s between two looks while the map stays open
+
+local function Pct(s)
+    local v = tonumber(s)
+    return v ~= nil and v >= 0 and v <= 100
+end
+
+local PAIR = "%d+%.?%d*%s*,%s*%d+%.?%d*"
+
+local function IsCoords(text)
+    if type(text) ~= "string" or #text > 60 then return false end
+    local t = ns.strip(text):gsub("[^%d%.,]", " ")
+    local n = 0
+    for x, y in t:gmatch("(%d+%.?%d*)%s*,%s*(%d+%.?%d*)") do
+        if not (Pct(x) and Pct(y)) then return false end
+        n = n + 1
+    end
+    if n < 1 or n > 2 then return false end
+    -- no other number in it (not "3, 5 of 10")
+    return not (t:gsub(PAIR, "")):find("%d")
+end
+M.IsCoords = IsCoords -- (tests)
+
+-- addon -> its coordinates text, on the open world map's frame; and the addons in the order found
+local function CoordTexts(wm, canvas)
+    local texts, order = {}, {}
+    local rootOwner = ns.MadeBy(wm)
+    local stack = { { f = wm, owner = rootOwner == nil and false or rootOwner } }
+    local n = 0
+    while #stack > 0 and n < MAX_COORD_NODES do
+        local node = table.remove(stack)
+        local f = node.f
+        n = n + 1
+        for _, r in ipairs(List(f, "GetRegions")) do
+            n = n + 1
+            if Safe(r, "GetObjectType") == "FontString" and Safe(r, "IsVisible") then
+                local text = Safe(r, "GetText")
+                if type(text) == "string" and text ~= "" and IsCoords(text) then
+                    local o = ns.MadeBy(r)
+                    if o == nil then o = node.owner end
+                    if type(o) == "string" and not texts[o] then
+                        texts[o] = ns.strip(text)
+                        order[#order + 1] = o
+                    end
+                end
+            end
+        end
+        for _, c in ipairs(List(f, "GetChildren")) do
+            n = n + 1
+            if c ~= canvas and Safe(c, "IsVisible") and not Safe(c, "IsForbidden") then
+                local own = ns.MadeBy(c)
+                if own == nil then own = node.owner end
+                stack[#stack + 1] = { f = c, owner = own }
+            end
+        end
+    end
+    table.sort(order)
+    return order, texts
+end
+
+local coordsAt = -COORDS_EVERY
+
+local function LookCoords()
+    if GetTime() - coordsAt < COORDS_EVERY then return end
+    local canvas, wm = Canvas()
+    if not wm then return end
+    coordsAt = GetTime()
+    local owners, texts = CoordTexts(wm, canvas)
+    if #owners == 0 then return end
+    local name = MapName(Safe(wm, "GetMapID"))
+    ns.RecordSighting("mapCoords", owners, texts, name, "coords:" .. table.concat(owners, "+"), "the world map")
+end
+
 ------------------------------------------------------------------------------------------------ the looks
 function M.Look()
     if not ns.inventory or not ns.RecordSighting then return end
     uiScale = (UIParent and Safe(UIParent, "GetEffectiveScale")) or 1
+    if ns.catByKey and ns.catByKey.mapCoords then LookCoords() end
     local icons, place, name = LookWorldMap(false, true)
     if icons then
         Note(Shared(icons), name, "the world map (" .. name .. ")", place, APART_MAP, "map")
@@ -501,4 +582,12 @@ function M.Inspect()
             s.a, s.b, ns.catByKey[s.kind] and ns.catByKey[s.kind].name or s.kind))
     end
     if #shared == 0 and #names > 0 then ns.Print("  no spot marked by two addons here.") end
+    local canvas, wm = Canvas()
+    if wm then
+        local owners, texts = CoordTexts(wm, canvas)
+        for _, o in ipairs(owners) do
+            ns.Print(("  |cffffd200%s|r: coordinates \"%s\""):format(o, texts[o]))
+        end
+        if #owners >= 2 then ns.Print("  |cffff7070coordinates shown twice|r: " .. table.concat(owners, " + ")) end
+    end
 end

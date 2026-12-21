@@ -1,5 +1,22 @@
 # Addon Overlap
 
+## 1.5.8
+
+- **7 new categories, 97 in all:**
+  - unexplored areas on the world map (Mapster, Leatrix Maps, MapUtils, EllesmereUI, Naowh Forever);
+  - coordinates on the world map (TomTom, Questie, OpenMap, Mapster, Leatrix Maps, MapUtils, EllesmereUI);
+  - zone levels and the fishing skill on the world map;
+  - XP bar and reputation bar (Bartender4, Dominos Progress, EllesmereUI, Naowh Forever);
+  - spell and item IDs on tooltips (idTip, EllesmereUI, Naowh Forever);
+  - low durability warning (EllesmereUI, Naowh Forever).
+- **Coordinates shown twice are seen.** It reads the text addons put on the world map. Two addons showing coordinates there ("45.2, 33.8") are flagged. `/overlap map` says who shows them.
+- **IDs written twice are seen.** On item tooltips, as with prices. Spell and aura tooltips are watched too, for these lines only.
+- **Buff reminders shown twice are seen.** Out of combat it looks at the icons on screen for a buff you lack (one of your own, or one others cast, such as Fortitude) or a tracking that is off (Find Herbs). The same icon from two addons for 8 seconds or more is flagged. Action bars, bag slots, windows, nameplates, party frames, the map and the minimap don't count, and neither does a buff you have. `/overlap reminders` lists what each addon shows now.
+- **Naowh Forever: many more switches found.** 32 in its QoL module instead of 16, and the switch of each of its other modules. Among them: accepting and turning in quests, gossip, release in battlegrounds, bind confirmations, declining duels, auction prices and alt counts on tooltips, the threat meter, loot roll bars, the minimap button collector, the Top Bar, glow on herbs and ore, the auction house, the dungeon journal, upgrade marks, professions, the leveling guide, the group finder, moving windows, the flight timer, rare alerts, trainers, library books, bags, and its buff and tracking reminders.
+- **Each Naowh Forever module counts for itself.** A setting belongs to the module that has it, for example NaowhForever_Bags for bags and NaowhForever_Combat for buff reminders. A module you disabled no longer counts. What Addon Overlap turned off in Naowh Forever before moves with it, so Undo still works.
+- **Leatrix Maps' options are named** for unexplored areas, zone levels and coordinates. idTip and Dominos Progress say they have no switch: only Disable stops them.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.7
 
 - **A sort when the bags open is the addon's own.** The key or click that opened the bags used to count as yours, so Monra - EasyBags (the first time the bags open after login) and Baganator with "Sort on open" looked like your sort button. Now the bags opening is the moment to watch, and only a click after it (a sort button) is yours. Two addons that sort when the same bags open show as done at the same moment. Baganator and EllesmereUIBags put their own function in place of the game's, so they are watched too.

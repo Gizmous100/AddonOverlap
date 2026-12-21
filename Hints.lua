@@ -48,6 +48,19 @@ ns.HINTS = {
         loot = { path = { "/ltp", "System", "Faster auto loot" } },
         minimapButtons = { path = { "/ltp", "Interface", "Enhance minimap", "Combine addon buttons" } },
     },
+    -- (its "On" / "Off" settings, like Leatrix Plus's, are written back at logout)
+    Leatrix_Maps = {
+        mapReveal = { path = { "/ltm", "Elements", "Show unexplored areas" } },
+        zoneLevels = { path = { "/ltm", "Elements", "Show zone levels" } },
+        mapCoords = { path = { "/ltm", "Elements", "Show coordinates" } },
+    },
+    idTip = {
+        idTips = { none = "IDs on tooltips are all it does" },
+    },
+    Dominos_Progress = {
+        xpBar = { none = "its XP and reputation bars are all it does" },
+        repBar = { none = "its XP and reputation bars are all it does" },
+    },
     GatherLite = {
         nodeTips = { none = "it writes \"Requires Mining (175)\" on every herb and ore tooltip that lacks it" },
     },
