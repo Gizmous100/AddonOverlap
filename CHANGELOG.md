@@ -1,5 +1,14 @@
 # Addon Overlap
 
+## 1.5.7
+
+- **A sort when the bags open is the addon's own.** The key or click that opened the bags used to count as yours, so Monra - EasyBags (the first time the bags open after login) and Baganator with "Sort on open" looked like your sort button. Now the bags opening is the moment to watch, and only a click after it (a sort button) is yours. Two addons that sort when the same bags open show as done at the same moment. Baganator and EllesmereUIBags put their own function in place of the game's, so they are watched too.
+- **Bank sorts are seen.** The Forever client sorts the bank with C_Container.SortBank, which wasn't watched.
+- **ControllerForever's Sort Bags pressed in a fight is yours.** It waits for the end of the fight. A sort right when a fight ends now counts as yours.
+- **PetSkillScout's own bag window is found.** Its notes speak only of hunter pets. Its "own bags" setting, when on, counts under Bags and bank.
+- **"Bag sorting" is now "Auto-sort bags"**, since a sort you start yourself is no conflict. Monra's row says it has no switch for its sort.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.6
 
 - **Dungeon maps: ForeverDungeonJournal is found.** Its MAP tab shows each dungeon's map with your position, but its notes say only "journal", so the card missed it. With DungeonNav it now shows as two addons with dungeon maps. A tab named "Map" is too common to read, so it is known by its name.

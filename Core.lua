@@ -421,10 +421,36 @@ end
 
 local trigTime, trigSerial = {}, {}
 local merchantOpen = false
+local fightEndAt = -1
 local OPENING = 15 -- s after a trigger that a cond = "opening" call counts (an auto scan starts 2-3 s after)
 local queue, pending = {}, false
 local consumed, bursts, acted = {}, {}, {}
 local lastCall = {}
+
+-- cat.opens: a call to one of the game's functions that open the window is a trigger, as an event is. Two hooks on
+-- one call (the game's OpenAllBags opens each bag) count once.
+local function Opened(k)
+    local now = GetTime()
+    if trigTime[k] == now then return end
+    trigTime[k] = now
+    trigSerial[k] = (trigSerial[k] or 0) + 1
+end
+
+-- Hooked when this file runs and again after login: an addon that puts its own function in place of the game's
+-- (Baganator's and EllesmereUIBags' ToggleAllBags) gets hooked too.
+local openHooks = {}
+function ns.HookOpeners()
+    for _, c in ipairs(ns.CATEGORIES) do
+        for _, name in ipairs(c.opens or {}) do
+            local id = c.key .. ":" .. name
+            local fn = rawget(_G, name)
+            if type(fn) == "function" and fn ~= openHooks[id] then
+                local k = c.key
+                if pcall(hooksecurefunc, name, function() Opened(k) end) then openHooks[id] = rawget(_G, name) end
+            end
+        end
+    end
+end
 
 local function OnApiCall(catKey, api)
     local stack = debugstack(2, 40, 0)
@@ -464,10 +490,15 @@ function ns.ProcessQueue()
         local found
         for i = 1, INPUT_N do
             local it = inputs[i]
-            if it and it >= lo and it <= hi and it > used and (not found or it < found) then found = it end
+            -- the key or click that opened the window is yours only for a call at that same moment: a sort an addon
+            -- makes a moment after the bags open is its own
+            if it and it >= lo and it <= hi and it > used and (it > c.trig or it == c.t)
+                and (not found or it < found) then found = it end
         end
         local manual = found ~= nil
         if found then consumed[c.cat] = found end
+        -- a call right when a fight ends: you asked for it in the fight (ControllerForever's Sort Bags waits for it)
+        if not manual and cat and cat.afterFight and c.t >= fightEndAt and c.t - fightEndAt <= 0.5 then manual = true end
         -- a run of calls started by your click (a "sell junk" button) stays yours
         local bk = c.cat .. ":" .. c.addon
         local b = bursts[bk]
@@ -518,7 +549,7 @@ function ns.Record(c, manual)
         end
     end
     -- two addons acting on the same window / event
-    if cat.triggers and #cat.triggers > 0 and c.serial > 0 then
+    if c.serial > 0 then
         local a = acted[c.cat]
         if not a or a.serial ~= c.serial then
             a = { serial = c.serial, list = {} }
@@ -610,6 +641,7 @@ function ns.InstallHooks()
             end
         end
     end
+    ns.HookOpeners()
 end
 
 function ns.HookCount()
@@ -1759,6 +1791,7 @@ function ns.OnLogin()
     end
     ns.BuildInventory()
     ns.InstallHooks() -- again: catches functions the game added after this file ran
+    C_Timer.After(2, ns.HookOpeners) -- after the other addons' own login code (Baganator's ToggleAllBags)
     SetupKeyboard()
     RefreshPad()
     if ns.MinimapButton then
@@ -1799,6 +1832,7 @@ ev:SetScript("OnEvent", function(_, e, arg1)
     elseif e == "PLAYER_LOGIN" then
         ns.OnLogin()
     elseif e == "PLAYER_REGEN_ENABLED" then
+        fightEndAt = GetTime()
         SetupKeyboard()
     end
 end)

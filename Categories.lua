@@ -8,6 +8,10 @@
 --          cond = "gatherTrack": counts only when it turns on Find Herbs or Find Minerals (not another tracking).
 -- triggers events that open the moment for the action (a window shows). A call counts as yours (manual) only
 --          if a click / key / pad press happened after that event and right before the call.
+-- opens    the game's functions that open the window (the bags: ToggleAllBags...): a call to one is a trigger too.
+--          The key or click that opened it counts as yours only for a call at that same moment, not for one an
+--          addon makes a moment later (a sort when the bags open).
+-- afterFight true: a call right when a fight ends is yours (ControllerForever's Sort Bags waits for the end).
 -- lag      seconds a call can come after your click and still be yours (default 0.35): an addon that waits for the
 --          server first (OneForAll's full bags helper loots your item once the one you destroyed is gone).
 -- hints    events whose listeners are shown as a weak hint.
@@ -254,9 +258,15 @@ ns.CATEGORIES = {
                "swaps? %a* ?trinkets?", "equipment manager", "gear switch" },
     },
     {
-        key = "bagSort", kind = "auto", name = "Bag sorting",
-        apis = { { "C_Container.SortBags", "SortBags" }, { "C_Container.SortBankBags", "SortBankBags" } },
-        triggers = {}, hints = {},
+        -- A sort by itself: Monra - EasyBags the first time the bags open after login (no switch), Baganator with
+        -- "Sort on open", NaowhForever_Bags with "Sort on Close". A sort button or key is yours. Two addons that sort
+        -- when the same bags open show as done at the same moment. The Forever client sorts the bank with
+        -- C_Container.SortBank.
+        key = "bagSort", kind = "auto", name = "Auto-sort bags",
+        apis = { { "C_Container.SortBags", "SortBags" }, { "C_Container.SortBank" },
+                 { "C_Container.SortBankBags", "SortBankBags" } },
+        opens = { "ToggleAllBags", "OpenAllBags", "ToggleBackpack", "OpenBackpack", "ToggleBag", "OpenBag" },
+        triggers = { "BANKFRAME_OPENED" }, afterFight = true, hints = {},
         sv = { "^autosort", "^sortonopen", "^sortbagsonopen" },
         kw = { "sorts? %a* ?bags", "bag sort", "auto[%s%-]?sort", "sorting bags" },
     },
@@ -296,7 +306,9 @@ ns.CATEGORIES = {
              "bags and inventory", "bag addon", "combined bags?", "bags in categories", "inventory, bank" },
       nm = { "%f[%a]bags?$", "^bagnon", "^baganator", "^ark ?inventory", "^combuctor", "^one ?bag" },
       -- (Titan Panel's "Bag" shows the free slots on its bar)
-      nkw = { "titan panel" } },
+      nkw = { "titan panel" },
+      -- PetSkillScout's own inventory window, in place of the game's bags (its notes speak only of hunter pets)
+      sv = { { p = "^ownbags$", ctx = { "petskillscout" } } } },
     { key = "questTracker", kind = "feature", name = "Quest tracker",
       sv = { "^trackerenabled$", "^questtracker$", "^enabletracker$", "^questtrackerenabled$",
              { p = "^tracker$", ctx = { "quest" } } },

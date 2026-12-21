@@ -88,6 +88,8 @@ ns.HINTS = {
     },
     MonraBagSystem = {
         ownedTips = { path = { "/mbs", "Settings", "Bank & Snapshot", "Show equipped, mail & guild counts" } },
+        -- (hard-wired since its rev 9: its saved choice is dropped)
+        bagSort = { none = "it sorts your bags the first time they open after each login" },
     },
     Altoholic = {
         ownedTips = { path = { "Settings", "AddOns", "Altoholic", "Tooltip", "Show item count per character" } },
