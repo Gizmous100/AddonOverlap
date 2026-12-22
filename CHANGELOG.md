@@ -1,5 +1,10 @@
 # Addon Overlap
 
+## 1.5.9
+
+- **Screenshots of the window.** The README on GitHub shows the list of conflicts, the Turn off and Disable dialogs, Help, weak hints and disabled addons, Copy report, and a dismissed conflict.
+- **Nothing changes in game.** It finds the same things in the same way as 1.5.8. The list starts again after this update, as after every update.
+
 ## 1.5.8
 
 - **7 new categories, 97 in all:**

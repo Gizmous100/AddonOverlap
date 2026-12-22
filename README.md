@@ -11,6 +11,10 @@ It shows the evidence for each hit and lets you switch the duplicate off from th
 
 Type `/overlap` in game, or click the minimap button.
 
+![Two conflicts in the Addon Overlap window: best in slot lines on item tooltips, and coordinates on the world map, each with what every addon was seen doing, its setting and the buttons to fix it](.github/screenshots/02-coordinates-conflict.png)
+
+More in [Screenshots](#screenshots).
+
 ## Install
 
 **From CurseForge:** install it with the CurseForge app. Pick your *WoW Forever* installation first.
@@ -81,6 +85,27 @@ To keep a conflict on purpose, click **Mute chat** on its card. Addon Overlap th
 
 To take a conflict out of the list, click **Dismiss** on its card: for one you checked and keep on purpose, or one that is a mistake. The card moves to the bottom of the window, grayed, and leaves the counts and the chat. **Restore** puts it back. It also comes back by itself when another addon starts doing the same thing.
 
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src=".github/screenshots/01-conflicts-overview.png" alt="Every conflict folded to one line"><br>Every card folded to its heading: <b>Collapse all</b>.</td>
+<td width="50%"><img src=".github/screenshots/03-turn-off-dialog.png" alt="The Turn off dialog"><br><b>Turn off</b> shows the exact setting and which characters it affects before it writes anything.</td>
+</tr>
+<tr>
+<td><img src=".github/screenshots/04-disable-dialog.png" alt="The Disable dialog"><br><b>Disable</b> turns the whole addon off and lists the addons that need it.</td>
+<td><img src=".github/screenshots/05-help.png" alt="The help in the window"><br><b>Help</b> explains the colors, the lines under an addon and the buttons.</td>
+</tr>
+<tr>
+<td><img src=".github/screenshots/06-weak-hints-disabled-addons.png" alt="Weak hints and disabled addons shown"><br><b>Weak hints</b> and <b>Disabled addons</b>: what an addon did only on your click, and addons off in the addon list, with <b>Enable</b>.</td>
+<td><img src=".github/screenshots/07-copy-report.png" alt="The Copy report window"><br><b>Copy report</b>: every conflict with its evidence, as text for a bug report.</td>
+</tr>
+<tr>
+<td><img src=".github/screenshots/08-dismissed.png" alt="A dismissed conflict at the bottom of the list"><br>A dismissed conflict, grayed at the bottom of the list, with <b>Restore</b>.</td>
+<td></td>
+</tr>
+</table>
+
 ## Commands
 
 | Command | What it does |
@@ -137,6 +162,8 @@ Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/pack
 *Actions → Release → Run workflow* only builds the zip, as a downloadable artifact, without publishing anything.
 
 A release doesn't change the CurseForge project page. The page's description is kept in `.github/curseforge-description.html`, as HTML. When a release adds or renames a feature, update that file and paste it into **Description** in the CurseForge author console.
+
+The window images in `.github/screenshots` (here and in the project's **Images** on CurseForge) are drawn from the real addon code run on a character's saved data, by `tools/screenshots/make.sh`. Its first lines say how to run it.
 
 ## License
 
