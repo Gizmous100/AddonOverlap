@@ -1670,6 +1670,14 @@ function ns.Analyze()
                 if e then e.events = evs end
             end
         end
+        -- An addon that leaves the job to another while that one's own switch is on (cat.leaves): its own switch on
+        -- doesn't count then. QuestTrackerPro skips its sale and repair while Monra - EasyBags' own are on.
+        for name, to in pairs(cat.leaves or {}) do
+            local e, t = entries[name], entries[to]
+            if e and e.setOn and t and t.setOn and t.a.enabled and not t.a.pendingOff then
+                e.setOn, e.leftTo = nil, to
+            end
+        end
 
         local list = {}
         for _, e in pairs(entries) do
@@ -1677,25 +1685,37 @@ function ns.Analyze()
             -- the scan first found it off no longer counts either (AddonOverlapDB.offSeen, dropped when the switch
             -- is found on again)
             local offKey = e.a.name .. "|" .. cat.key
-            if e.setOff and not e.setOn then
-                db.offSeen[offKey] = db.offSeen[offKey] or time()
-                e.offSince = db.offSeen[offKey]
-            elseif e.setOn or ns.settings then
-                -- on again, or (after a scan) no switch found for it any more: a rule that took the wrong one
-                -- (EllesmereUINameplates' showQuestObjectiveTypeIcon) must not keep its date
-                db.offSeen[offKey] = nil
+            -- leaving it to another has a date of its own ("QuestTrackerPro|sell>MonraBagSystem"): what it did
+            -- before that no longer counts either
+            local leftKey = cat.leaves and cat.leaves[e.a.name] and (offKey .. ">" .. cat.leaves[e.a.name])
+            if e.leftTo then
+                db.offSeen[leftKey] = db.offSeen[leftKey] or time()
+                e.offSince = db.offSeen[leftKey]
+                db.offSeen[offKey] = nil -- its switch is on
+            else
+                if leftKey and ns.settings then db.offSeen[leftKey] = nil end
+                if e.setOff and not e.setOn then
+                    db.offSeen[offKey] = db.offSeen[offKey] or time()
+                    e.offSince = db.offSeen[offKey]
+                elseif e.setOn or ns.settings then
+                    -- on again, or (after a scan) no switch found for it any more: a rule that took the wrong one
+                    -- (EllesmereUINameplates' showQuestObjectiveTypeIcon) must not keep its date
+                    db.offSeen[offKey] = nil
+                end
             end
         end
         -- A module with no switch of its own goes by its package's: EllesmereUIQoL and EllesmereUIBags sell junk by
         -- EllesmereUIDB.autoSellJunk, which the scan finds under EllesmereUI. Off there, and on nowhere in the
         -- package, it is off for them too.
         for _, e in pairs(entries) do
-            if not (e.setOn or e.setOff) then
+            if not (e.setOn or e.setOff or e.leftTo) then
                 local since, via, on
                 for _, o in pairs(entries) do
                     if o ~= e and ns.Related(o.a.name, e.a.name) then
                         if o.setOn then on = true end
-                        if o.offSince and (not since or o.offSince > since) then since, via = o.offSince, o.a.name end
+                        if o.offSince and not o.leftTo and (not since or o.offSince > since) then
+                            since, via = o.offSince, o.a.name
+                        end
                     end
                 end
                 if since and not on then e.offSince, e.offVia = since, via end
@@ -1720,7 +1740,7 @@ function ns.Analyze()
             local lv = 0
             if acted then lv = 3
             elseif e.setOn then lv = cat.weakSv and 1 or 2
-            elseif e.setOff or e.offVia then lv = 0
+            elseif e.setOff or e.offVia or e.leftTo then lv = 0
             elseif e.meta then lv = 1 end
             e.level = lv
             e.counts = e.a.enabled and not e.a.pendingOff and lv >= 1

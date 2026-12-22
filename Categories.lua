@@ -33,6 +33,8 @@
 --          text, at most 60 letters): seen on screen, it counts as the addon showing it (Windows.lua).
 --          { pattern, where = "the spellbook" }: only in (or hung over) that game window, for a heading that names
 --          the feature only there ("Class Spells"). There a text in small print counts too (a tab, a list's button).
+-- leaves   { [addon] = other addon }: the addon leaves the job to the other while the other's own switch is on (it
+--          asks the other first and skips its own). Its switch on doesn't count then.
 local _, ns = ...
 
 local NOT_QUEST = { "invit", "group", "party", "summon", "resurrect", "duel", "guild", "trade", "friend", "lfg", "queue" }
@@ -49,13 +51,16 @@ ns.CATEGORIES = {
         key = "sell", kind = "auto", name = "Auto-sell junk (grey items)",
         apis = { { "C_Container.UseContainerItem", "UseContainerItem", cond = "merchant" }, { "C_MerchantFrame.SellAllJunkItems" } },
         triggers = { "MERCHANT_SHOW" }, hints = { "MERCHANT_SHOW" },
-        -- (Leatrix Plus saves its sub-options "On" while the feature is off: its main switch decides)
+        -- (Leatrix Plus saves its sub-options "On" while the feature is off: its main switch decides.
+        -- Mastercraft's "Sell grey items at vendors" is MastercraftDB.settings.autoJunk.)
         sv = { { p = "^autoselljunk$", ctx = { "leaplusdb" }, master = true },
                "^autosell", "^selljunk", "^sellgr[ae]y", "^sellpoor", "^selltrash", "^vendorjunk", "^vendorgr[ae]y",
                "^autovendor", { p = "^autojunk", ctx = { "sell", "vendor", "merchant" } }, "^junksell", "^sellalljunk",
-               { p = "^sell$", ctx = { "scrap" } } },
+               { p = "^sell$", ctx = { "scrap" } }, { p = "^autojunk$", ctx = { "mastercraft" } } },
         kw = { "auto[%s%-]?sell", "sells? %a* ?junk", "sells? all %a* ?junk", "sells? gr[ae]ys?", "vendors? %a* ?junk",
                "vendors? %a* ?gr[ae]y", "junk seller", "sells? trash" },
+        -- (QuestTrackerPro asks Monra - EasyBags first: MonraBagSystemAPI.SellsJunk)
+        leaves = { QuestTrackerPro = "MonraBagSystem" },
     },
     {
         key = "repair", kind = "auto", name = "Auto-repair gear",
@@ -65,6 +70,8 @@ ns.CATEGORIES = {
                { p = "^autorepair$", ctx = { "enhanceqoldb" }, master = true },
                "^autorepair", "^repairauto", { p = "^repair$", ctx = { "scrap" } } },
         kw = { "auto[%s%-]?repair", "repairs? %a* ?automatically", "automatic repairs?" },
+        -- (QuestTrackerPro asks Monra - EasyBags first: MonraBagSystemAPI.Repairs)
+        leaves = { QuestTrackerPro = "MonraBagSystem" },
     },
     {
         key = "questAccept", kind = "auto", name = "Auto-accept quests",
@@ -287,7 +294,9 @@ ns.CATEGORIES = {
         key = "questShare", kind = "auto", name = "Auto-share quests with the party",
         apis = { { "QuestLogPushQuest" } },
         triggers = {}, hints = {},
-        sv = { "^autoshare", "^sharequests?$", "^autopush", { p = "^questshare$", ctx = { "naowhforever" } } },
+        -- (PrivateFriendsList's shareQuests sends the quests in your log to the people on its list, not to the party)
+        sv = { "^autoshare", { p = "^sharequests?$", nctx = { "privatefriendslist" } }, "^autopush",
+               { p = "^questshare$", ctx = { "naowhforever" } } },
         kw = { "auto[%s%-]?share", "shares? quests? automatically", "auto[%s%-]?push" },
     },
     {
@@ -598,8 +607,9 @@ ns.CATEGORIES = {
     { key = "raidFrames", kind = "feature", name = "Party / raid frames",
       kw = { "raid frames", "party frames", "raid and party frames" },
       nm = { "^heal ?bot" } },
+    -- (combat text over nameplates, ForeverCombatText, is no nameplate addon)
     { key = "nameplates", kind = "feature", name = "Nameplates",
-      kw = { "name ?plates?" },
+      kw = { "name ?plates?" }, nkw = { "combat ?text" },
       nm = { "^platynator" } },
     { key = "actionBars", kind = "feature", name = "Action bars",
       kw = { "action ?bars? addon", "action ?bars? replacement", "replaces? %a* ?action ?bars", "action ?bars? mod" },

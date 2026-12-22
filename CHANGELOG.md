@@ -1,5 +1,13 @@
 # Addon Overlap
 
+## 1.5.10
+
+- **Quest Tracker Pro and Monra - EasyBags don't count as selling and repairing twice.** Quest Tracker Pro leaves both jobs to Monra - EasyBags while its own auto-sell and auto-repair are on. Then Quest Tracker Pro's switch doesn't count, and its row says "leaves it to MonraBagSystem". If it still sells or repairs after that, it counts again.
+- **Mastercraft's "Sell grey items at vendors" is read.** Before, Mastercraft showed under auto-sell only after it was seen selling.
+- **PrivateFriendsList is out of "Auto-share quests".** Its "Active quests" option sends your quest list to the people on its list. It doesn't share quests with your party.
+- **Combat text over nameplates is not a nameplate addon.** ForeverCombatText no longer shows under Nameplates.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.9
 
 - **Screenshots of the window.** The README on GitHub shows the list of conflicts, the Turn off and Disable dialogs, Help, weak hints and disabled addons, Copy report, and a dismissed conflict.

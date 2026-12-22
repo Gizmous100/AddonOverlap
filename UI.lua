@@ -99,6 +99,7 @@ local LEGEND = table.concat({
     "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
+    "    |cff5ad75aleaves it to …|r — its switch is on, but it skips the job while that addon's own is on.",
     "    |cff8c8c8clistens to|r — weak hint (only with \"Weak hints\").",
     "",
     "|cffffffffButtons|r",
@@ -463,6 +464,10 @@ local function EntryParts(e, opts, cat)
         if e.changeStray then
             parts[#parts + 1] = { text = "|cffffa21fnot its switch for this: Undo puts it back|r" }
         end
+    elseif e.leftTo then
+        -- its switch is on, but it skips the job while the other's own is on (Categories.lua, leaves)
+        parts[#parts + 1] = { text = ("|cff5ad75aleaves it to %s, whose own is on (found %s)|r"):format(
+            e.leftTo, Date(e.offSince)) }
     elseif e.offSince and e.stale then
         -- offVia: the switch is in another module of its package (EllesmereUIQoL goes by EllesmereUI's)
         parts[#parts + 1] = { text = ("|cff5ad75aturned off in %s options (found off %s)|r"):format(
@@ -527,7 +532,7 @@ local function EntryParts(e, opts, cat)
     if opts.weak and e.events then
         parts[#parts + 1] = { label = "|cff8c8c8clistens to|r", code = table.concat(e.events, ", "), dim = true }
     end
-    local visible = e.level >= 1 or e.setOff or e.change or e.a.pendingOff or opts.weak
+    local visible = e.level >= 1 or e.setOff or e.leftTo or e.change or e.a.pendingOff or opts.weak
     if not visible or #parts == 0 then return nil end
 
     local name = (e.a.enabled and not e.a.pendingOff and "|cffffffff" or "|cff8c8c8c") .. e.a.name .. "|r"
@@ -829,13 +834,16 @@ function UI.ReportText()
                 if a.pendingOff then head[#head + 1] = "off after a reload" end
                 if e.stale then
                     head[#head + 1] = (e.change and not e.change.live) and "what it did is from before the /reload"
+                        or e.leftTo and ("what it did is from before it left it to " .. e.leftTo)
                         or "what it did is from before it was turned off"
                 end
                 if e.change then
                     head[#head + 1] = "turned off here " .. Stamp(e.change.when)
                         .. (e.changeStray and " (not its switch for this: Undo puts it back)" or "")
                 end
-                if e.offSince then
+                if e.leftTo then
+                    head[#head + 1] = ("leaves it to %s, whose own is on, found %s"):format(e.leftTo, Stamp(e.offSince))
+                elseif e.offSince then
                     head[#head + 1] = ("found off in %s options %s"):format(e.offVia and (e.offVia .. "'s") or "its own",
                         Stamp(e.offSince))
                 end
