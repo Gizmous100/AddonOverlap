@@ -242,8 +242,9 @@ ns.CATEGORIES = {
         apis = { { "C_AuctionHouse.ReplicateItems", "QueryAuctionItems", cond = "opening" },
                  { "C_AuctionHouse.SendBrowseQuery", cond = "opening" } },
         triggers = { "AUCTION_HOUSE_SHOW" }, hints = {},
+        -- (QuestTrackerPro's ahScanOwn: its own scan when you open the auction house, when it is the one picked)
         sv = { { p = "autoscan%d*$", ctx = AUCTION_CTX }, { p = "^scanonopen", ctx = AUCTION_CTX }, "^autoscanah",
-               "^ahautoscan", "^autoahscan", "^scanahonopen" },
+               "^ahautoscan", "^autoahscan", "^scanahonopen", { p = "^ahscanown$", ctx = { "questtrackerpro" } } },
         kw = { "auto[%s%-]?scans? %a* ?auction", "scans? %a* ?auction house automatically",
                "automatically scans? %a* ?auction" },
     },
@@ -357,8 +358,8 @@ ns.CATEGORIES = {
              { p = "^mappinsworld$", ctx = { "thesentenced" } }, { p = "^mappinsmini$", ctx = { "thesentenced" } },
              { p = "^nodesminimap$", ctx = { "mastercraft" } }, { p = "^nodesworldmap$", ctx = { "mastercraft" } },
              { p = "^nodeswhen$", ctx = { "mastercraft" }, off = { "never" }, master = true },
-             { p = "^gathernodes$", ctx = { "questtrackerpro" } }, { p = "^gatherworldmap$", ctx = { "questtrackerpro" } },
-             { p = "^gatherminimap$", ctx = { "questtrackerpro" } } } },
+             -- (QuestTrackerPro's gatherMinimap and gatherWorldMap are no switches: it sets them on at every load)
+             { p = "^gathernodes$", ctx = { "questtrackerpro" }, master = true } } },
     -- OneForAll shows its own guild members and those who share through OpenMap; OpenMap shows them too
     { key = "mapGuild", kind = "feature", name = "Guild members and friends on the map (a dot where they stand)",
       watch = "map", weakSv = true,
@@ -566,9 +567,10 @@ ns.CATEGORIES = {
     -- win: a tab or page in the auction house that lists upgrades to buy (Cheap Upgrades' "Upgrades" tab, the
     -- "Cheap Upgrades" view of OneForAll's OFA tab)
     { key = "upgrades", kind = "feature", name = "Gear upgrades (compare, arrows)",
-      -- (Naowh Forever's Stat Weights, off by default, and its upgrade marks)
+      -- (Naowh Forever's Stat Weights, off by default, and its upgrade marks; QuestTrackerPro's "QB Upgrades" tab in
+      -- the auction house)
       sv = { { p = "^enabled$", ctx = { "/statweights$" }, master = true },
-             { p = "^upgrademarks$", ctx = { "naowhforever" } } },
+             { p = "^upgrademarks$", ctx = { "naowhforever" } }, { p = "^ahupgrades$", ctx = { "questtrackerpro" } } },
       kw = { "gear upgrades?", "find upgrades", "compare items", "upgrade tags", "marks upgrades", "upgrade arrows?",
              "item upgrades?", "best[%s%-]in[%s%-]slot", "best upgrades" },
       win = { { "^%a* ?upgrades$", where = "the auction house" } } },

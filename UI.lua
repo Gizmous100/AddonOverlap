@@ -431,7 +431,7 @@ local function Actions(e, cat)
         out[#out + 1] = { "Disable", ("Turn the whole %s addon off in the addon list. It stops after /reload; "
             .. "you will be asked first."):format(a.name),
             function() ConfirmDisable(a, cat) end, "danger" }
-    else
+    elseif not a.depOff then -- (on, but the addon it needs is off: Enable here would change nothing)
         out[#out + 1] = { "Enable", ("Turn %s on for this character. It starts after /reload."):format(a.name),
             function()
                 ns.SetAddonEnabled(a.name, true, false)
@@ -439,6 +439,20 @@ local function Actions(e, cat)
             end, "good" }
     end
     return out
+end
+
+-- The addons caught at it together ("QuestTrackerPro + Questie"): what was seen is the account's, so one that is off
+-- for this character (seen on another) says so.
+local function ClashNames(s)
+    if type(s) ~= "string" or s == "" then return "?" end
+    local inv, out = ns.inventory, {}
+    for n in (s .. " + "):gmatch("(.-) %+ ") do
+        local a = inv and inv.byName[n]
+        if a and not a.enabled then n = n .. " (disabled)"
+        elseif inv and not a then n = n .. " (not installed)" end
+        out[#out + 1] = n
+    end
+    return table.concat(out, " + ")
 end
 
 -- One evidence line: { text = "..." }, or words around a piece of code: { label, code, tail, dim }.
@@ -538,6 +552,8 @@ local function EntryParts(e, opts, cat)
     local name = (e.a.enabled and not e.a.pendingOff and "|cffffffff" or "|cff8c8c8c") .. e.a.name .. "|r"
     if e.a.pendingOff then
         name = name .. "  |cffffa21f(turned off: stops after /reload)|r"
+    elseif e.a.depOff then
+        name = name .. ("  |cff8c8c8c(needs %s, which is off)|r"):format(e.a.depOff)
     elseif not e.a.enabled then
         name = name .. "  |cff8c8c8c(disabled)|r"
     elseif not e.a.loaded then
@@ -582,7 +598,7 @@ local function CatBlock(r, opts, full)
             or (cat.watch == "tips" and "On the same tooltip %d×: %s")
             or (cat.watch == "map" and "On the same spots %d×: %s")
             or (cat.watch == "screen" and "On screen at once %d×: %s") or "At the same moment %d×: %s")
-            :format(seen.clash, seen.clashWith or "?")
+            :format(seen.clash, ClashNames(seen.clashWith))
         clashWhen = seenOn and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
             or ("last: %s"):format(Date(seen.clashAt))
     end
@@ -822,7 +838,7 @@ function UI.ReportText()
         if r.mute then add(("chat muted %s (%s)"):format(Stamp(ns.MutedSince(cat.key)), r.mute)) end
         local seen = r.seen
         if seen and (seen.clash or 0) > 0 then
-            add(("together %d×: %s · last %s%s"):format(seen.clash, seen.clashWith or "?", Stamp(seen.clashAt),
+            add(("together %d×: %s · last %s%s"):format(seen.clash, ClashNames(seen.clashWith), Stamp(seen.clashAt),
                 seen.clashSample and (" · " .. seen.clashSample) or ""))
         end
         for _, g in ipairs(r.groups) do
@@ -830,7 +846,8 @@ function UI.ReportText()
                 local a = e.a
                 local head = { (i == 1 and "- " or "  + ") .. a.name .. " " .. (ns.Version(a.name) or "?"),
                     "level " .. e.level }
-                if not a.enabled then head[#head + 1] = "disabled" end
+                if a.depOff then head[#head + 1] = "needs " .. a.depOff .. ", which is off"
+                elseif not a.enabled then head[#head + 1] = "disabled" end
                 if a.pendingOff then head[#head + 1] = "off after a reload" end
                 if e.stale then
                     head[#head + 1] = (e.change and not e.change.live) and "what it did is from before the /reload"

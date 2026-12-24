@@ -1,5 +1,14 @@
 # Addon Overlap
 
+## 1.5.11
+
+- **Quest Tracker Pro: two more switches are known.** Its own auction house scan (when it is the one picked to scan) and its "QB Upgrades" tab in the auction house. Their rows now show the setting and a **Turn off**.
+- **Quest Tracker Pro's herbs and ore on the map go by its main switch.** Quest Tracker Pro turns the minimap and world map parts back on at every load, so they are no switches. With the main switch off, it counts as off.
+- **"Turned off here" only where it is off.** Some addons keep each character's settings apart, such as TheSentenced and Quest Tracker Pro. Turned off on one character, they are no longer shown as turned off on the others, which get a **Turn off** of their own. **Undo** on one character leaves the others' alone. A change that the addon or you turned back on in its options no longer shows either. The **Turn off** dialog now says "this character only" for such settings.
+- **An addon that needs an addon that is off is off too.** GatherMate2_Data without GatherMate2 no longer shows under Gathering nodes. With **Disabled addons** on, its row says what it needs.
+- **"Together" names the addons that are off here.** What was seen is kept for all your characters, so an addon seen on another character is marked "(disabled)".
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.10
 
 - **Quest Tracker Pro and Monra - EasyBags don't count as selling and repairing twice.** Quest Tracker Pro leaves both jobs to Monra - EasyBags while its own auto-sell and auto-repair are on. Then Quest Tracker Pro's switch doesn't count, and its row says "leaves it to MonraBagSystem". If it still sells or repairs after that, it counts again.

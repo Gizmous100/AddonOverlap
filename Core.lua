@@ -227,6 +227,23 @@ function ns.BuildInventory()
             inv.byNorm[norm(name)] = a
         end
     end
+    -- An addon whose required addon is off can't load (GatherMate2_Data without GatherMate2): it is off too
+    -- (depOff). A required addon not in the list, a part of the game, is left alone.
+    local again = true
+    while again do
+        again = false
+        for _, a in ipairs(inv.list) do
+            if a.enabled and not a.loaded then
+                for d in pairs(a.deps) do
+                    local da = inv.byLower[d:lower()]
+                    if da and not da.enabled then
+                        a.enabled, a.depOff, again = false, da.name, true
+                        break
+                    end
+                end
+            end
+        end
+    end
     -- prefix index (longest first), with package names too ("dbm" -> DBM-Core)
     local rep = {}
     for _, a in ipairs(inv.list) do
@@ -1102,8 +1119,36 @@ end
 
 local function ChangeKey(addon, catKey) return addon .. "|" .. catKey end
 
+-- this character, for a change of settings that are its own alone: "addon|category@Name-Realm"
+local function CharKey()
+    local realm = GetRealmName and GetRealmName() or "?"
+    return (UnitName("player") or "?") .. "-" .. tostring(realm)
+end
+
+-- A change holds here while a switch it turned off is still off on this character (or can't be read). All of them
+-- on again, and it doesn't count here: another character's settings (TheSentencedDB is each character's own), put
+-- back in the addon's options, or by the addon itself at its load.
+local function Holds(ch)
+    if type(ch) ~= "table" or type(ch.list) ~= "table" or #ch.list == 0 then return true end
+    for _, r in ipairs(ch.list) do
+        if type(r) ~= "table" or type(r.label) ~= "string" or type(r.keys) ~= "table" or #r.keys == 0 then
+            return true
+        end
+        local t, k = ResolveSetting(r)
+        if not t or rawget(t, k) ~= true then return true end
+    end
+    return false
+end
+
+-- The change in force here for this addon and feature, and its key in AddonOverlapDB.changes: this character's own
+-- first, else one for all characters (and those older versions saved, which didn't say whose they were).
 function ns.ChangeOf(addon, catKey)
-    return ns.db.changes[ChangeKey(addon, catKey)]
+    local key = ChangeKey(addon, catKey)
+    local mine = ns.db.changes[key .. "@" .. CharKey()]
+    if mine and Holds(mine) then return mine, key .. "@" .. CharKey() end
+    local ch = ns.db.changes[key]
+    if ch and Holds(ch) then return ch, key end
+    return nil
 end
 
 -- True when today's rules take none of the switches Addon Overlap turned off there for this feature: an older
@@ -1148,7 +1193,7 @@ function ns.TurnOff(addon, catKey)
     local n = #done
     if n == 0 then return 0 end
     -- turned off before (a switch the rules found later, Altoholic's ShowTotalItemCount): Undo puts back both
-    local old = ns.db.changes[ChangeKey(addon, catKey)]
+    local old = ns.ChangeOf(addon, catKey)
     for _, r in ipairs(old and old.list or {}) do
         local dup = false
         for _, d in ipairs(done) do
@@ -1156,15 +1201,21 @@ function ns.TurnOff(addon, catKey)
         end
         if not dup then done[#done + 1] = r end
     end
-    ns.db.changes[ChangeKey(addon, catKey)] = { list = done, when = time() }
+    -- settings that are this character's alone (QuestTrackerProDB, TheSentencedDB): the change is this character's,
+    -- and another character's own settings are not shown as turned off
+    local own = true
+    for _, d in ipairs(done) do
+        if not select(3, ns.ShareInfo(d)) then own = false break end
+    end
+    local key = ChangeKey(addon, catKey) .. (own and ("@" .. CharKey()) or "")
+    ns.db.changes[key] = { list = done, when = time() }
     ns.Analyze()
     return n
 end
 
 function ns.TurnBackOn(addon, catKey)
-    local key = ChangeKey(addon, catKey)
-    local ch = ns.db.changes[key]
-    if not ch then return 0 end
+    local ch, key = ns.ChangeOf(addon, catKey)
+    if not ch or not key then return 0 end
     local n = 0
     for _, r in ipairs(ch.list) do
         local t, k = ResolveSetting(r)
@@ -1367,17 +1418,33 @@ function ns.OpenOptions(name)
     return false
 end
 
+-- The saved settings a TOC keeps per character (SavedVariablesPerCharacter: QuestTrackerProDB, TheSentencedDB).
+local perCharNames
+local function PerCharacter(label)
+    if not perCharNames then
+        if not ns.inventory then return false end
+        perCharNames = {}
+        for _, a in ipairs(ns.inventory and ns.inventory.list or {}) do
+            local v = Meta(a.name, "SavedVariablesPerCharacter")
+            for n in (type(v) == "string" and v or ""):gmatch("[^,%s]+") do perCharNames[n] = true end
+        end
+    end
+    return perCharNames[label] == true
+end
+
 -- Who else a setting reaches: a profile several characters use, this character only, or (unknown) probably all.
+-- Returns the text, true when other characters get it too, and true when it is this character's alone.
 function ns.ShareInfo(ref)
     local root = ResolveRoot(ref.label)
     local keys = ref.keys
     local profile, users
+    if PerCharacter(ref.label) then return "this character only", false, true end
     local name, sec = ref.label:match("^(.+)%.db%.(%a+)$")
     if name then
         local AA = GetLib("AceAddon-3.0")
         local db = AA and type(AA.addons) == "table" and type(AA.addons[name]) == "table" and rawget(AA.addons[name], "db")
         if type(db) == "table" then
-            if sec == "char" then return "this character only", false end
+            if sec == "char" then return "this character only", false, true end
             if sec == "global" then return "all your characters", true end
             local dk = rawget(db, "keys")
             profile = type(dk) == "table" and dk.profile or nil
@@ -1400,7 +1467,7 @@ function ns.ShareInfo(ref)
         return ("profile \"%s\", used only by this character so far"):format(profile), false
     end
     local l = ref.label:lower()
-    if l:find("char") or l:find("pc$") or keys[1] == "char" then return "this character only", false end
+    if l:find("char") or l:find("pc$") or keys[1] == "char" then return "this character only", false, true end
     return "probably all your characters (account-wide settings)", true
 end
 
@@ -1724,7 +1791,7 @@ function ns.Analyze()
         for _, e in pairs(entries) do
             -- turned off here: what it did before the next load no longer counts (if it acts again after a
             -- /reload, the switch didn't work)
-            e.change = db.changes[e.a.name .. "|" .. cat.key]
+            e.change = ns.ChangeOf(e.a.name, cat.key)
             e.changeStray = e.change and ns.ChangeStray(e.change, cat.key) or nil
             local acted = e.action and (e.action.auto or 0) > 0
             -- (when it last did it on its own: a click of yours it answered later doesn't make that new)
@@ -1803,7 +1870,9 @@ function ns.InitDB()
     AddonOverlapDB = type(AddonOverlapDB) == "table" and AddonOverlapDB or {}
     local db = AddonOverlapDB
     db.seen = db.seen or {}
-    db.changes = db.changes or {} -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when, live }
+    -- settings Addon Overlap turned off: [addon|category] = { list = {...}, when, live }; "addon|category@Name-Realm"
+    -- for settings that are that character's alone
+    db.changes = db.changes or {}
     -- live: the first load after it. It writes the switch straight into the addon's settings, and many addons only
     -- go by it after a /reload (Questie keeps the minimap icons it drew): what the addon did before that is old.
     for _, ch in pairs(db.changes) do
