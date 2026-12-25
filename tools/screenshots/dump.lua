@@ -181,7 +181,7 @@ LibStub = setmetatable({ GetLibrary = function(_, n) if n == "LibDataBroker-1.1"
 ------------------------------------------------------------------------------------------------ the addon
 local ns = {}
 for _, file in ipairs({ "Categories.lua", "Hints.lua", "Core.lua", "UI.lua", "Minimap.lua", "Plates.lua", "Tooltips.lua",
-    "Windows.lua", "Map.lua", "Reminders.lua" }) do
+    "Windows.lua", "Map.lua", "Reminders.lua", "Skins.lua" }) do
     local ok, err = pcall(assert(loadfile(DIR .. "/" .. file)), ADDON, ns)
     if not ok then print("LOAD " .. file .. ": " .. tostring(err)) end
 end

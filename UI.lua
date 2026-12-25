@@ -8,6 +8,8 @@ local W, H = 860, 670
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local frame, content, scroll, infoFS, reloadBtn, helpBtn, foldBtn
 local chips = {}
+-- where a click on a count goes: [status] = the y of the section heading over its first card (UI.Render)
+local jumps = {}
 local fsPool, texPool, btnPool = {}, {}, {}
 local nFs, nTex, nBtn = 0, 0, 0
 local dimCard = false -- drawing a dismissed card: its text and fields grayed
@@ -104,6 +106,8 @@ local LEGEND = table.concat({
     "    |cff8c8c8clistens to|r — weak hint (only with \"Weak hints\").",
     "",
     "|cffffffffButtons|r",
+    "    |cffffd200Conflicts|r / |cffffd200Possible|r / |cffffd200Similar|r — the counts at the top: a click goes to "
+        .. "those cards in the list.",
     "    |cffffd200Turn off|r — switch only this feature off in that addon's settings (you see what changes first).",
     "    |cffffd200Options|r — this addon decides it for the others too: open its window.",
     "    |cffffd200Choose…|r — another addon decides it for this one: open that one.",
@@ -497,7 +501,7 @@ local function EntryParts(e, opts, cat)
     local onScreen = act and act.kind == "window" -- a window, tab or button of it was seen (Windows.lua)
     local plates = cat.watch == "plates" or cat.watch == "tips" or cat.watch == "map" or cat.watch == "screen"
         or onScreen
-    local where = (onScreen or cat.watch == "screen") and "on screen"
+    local where = onScreen and "on screen" or cat.watch == "screen" and (cat.seenOn or "on screen")
         or cat.watch == "tips" and (cat.seenOn or "on node tooltips")
         or cat.watch == "map" and "on the map" or "on nameplates"
     if e.change then
@@ -979,8 +983,17 @@ local function MakeChip(parent, def)
     c.word:SetText(def.label)
     c.def = def
     c:EnableMouse(true)
-    c:SetScript("OnEnter", function(self) Tip(self, def.label, def.tip) end)
+    c:SetScript("OnEnter", function(self)
+        Tip(self, def.label, def.tip .. (jumps[def.status] and "\n\n|cffffd200Click: go to them in the list.|r" or ""))
+    end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- a click scrolls the list to them (the heading of their section, right above the first one)
+    c:SetScript("OnMouseUp", function(_, button)
+        local y = button == "LeftButton" and jumps[def.status]
+        if not (y and scroll) then return end
+        local range = scroll:GetVerticalScrollRange() or 0
+        scroll:SetVerticalScroll(math.max(0, math.min(y, range)))
+    end)
     return c
 end
 
@@ -1329,9 +1342,11 @@ function UI.Render(blocks)
     nFs, nTex, nBtn, nFold = 0, 0, 0, 0
     dimCard = false
     UI.anyFolded = false -- (the Collapse all / Expand all button)
+    wipe(jumps)
     local width = content:GetWidth() - 2
     local y = 4
     local card -- the open card: { top, rgb }
+    local sectionY -- the top of the section being drawn (a count's click goes there)
 
     local function closeCard()
         if not card then return end
@@ -1353,12 +1368,15 @@ function UI.Render(blocks)
             closeCard()
         elseif b.kind == "section" then
             if i > 1 then y = y + 10 end
+            sectionY = y
             y = y + NextFS("Section", 2, y, width - 4, b.text) + 2
             if b.sub then y = y + NextFS("Small", 2, y, width - 4, b.sub) end
             y = y + 6
             NextTex("BORDER", 2, y, width - 4, 1, ACCENT, 0.35)
             y = y + 12
         elseif b.kind == "head" then
+            -- (a dismissed card's status is "none": the counts leave it out too)
+            if not jumps[b.status] then jumps[b.status] = math.max(0, (sectionY or y) - 4) end
             card = { top = y, rgb = (STATUS[b.status] or STATUS.none).rgb }
             dimCard = b.dim and true or false
             y = y + 12

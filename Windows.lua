@@ -34,6 +34,7 @@ local GAME_WINDOWS = {
     { "EncounterJournal", "the adventure guide" }, { "PlayerTalentFrame", "the talents" },
     { "TalentFrame", "the talents" },
 }
+W.GAME_WINDOWS = GAME_WINDOWS -- (Skins.lua)
 
 local function Safe(obj, method, ...)
     local fn = type(obj) == "table" and obj[method]

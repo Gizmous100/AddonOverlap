@@ -2036,6 +2036,8 @@ SlashCmdList.ADDONOVERLAP = function(msg)
         ns.Map.Inspect()
     elseif msg == "reminders" then
         ns.Reminders.Inspect()
+    elseif msg == "skins" then
+        ns.Skins.Inspect()
     elseif msg == "report" then
         ns.UI.ShowCopy(ns.UI.ReportText())
     elseif msg == "reset" then
@@ -2053,6 +2055,7 @@ SlashCmdList.ADDONOVERLAP = function(msg)
             .. "|cffffffff/overlap windows|r: which open windows show a known feature  ·  "
             .. "|cffffffff/overlap map|r: which addon puts which icons on the open map or the minimap  ·  "
             .. "|cffffffff/overlap reminders|r: which addon shows which buff reminder on screen  ·  "
+            .. "|cffffffff/overlap skins|r: texts drawn twice on the open game windows, and whose  ·  "
             .. "|cffffffff/overlap report|r: every conflict with its evidence, to copy into a bug report")
         ns.Print(("game functions hooked: %d. Actions recorded since %s."):format(ns.HookCount(), ns.Day(ns.db.since)))
     else

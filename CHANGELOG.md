@@ -1,5 +1,12 @@
 # Addon Overlap
 
+## 1.5.13
+
+- **New category: game windows restyled twice (98 categories now).** When a game window opens, such as the mailbox, Addon Overlap compares the texts on it. The same words drawn twice at almost the same spot are flagged: one skin hides the window's own text and draws its own, and another skin shows the game's text again. EllesmereUI Blizzard Skins+ and Monra UI do this to the mailbox's "Inbox" tab. The addon that drew a copy counts, and for the game's own copy, the addons that restyled that part of the window. Skin packages are also found by their descriptions (EllesmereUI Blizzard Skins+, Monra UI's windows, Controller Forever: Window Skins).
+- **`/overlap skins`** lists the texts drawn twice on the open game windows, and whose each copy is.
+- **The counts at the top go to their cards.** A click on **Conflicts**, **Possible** or **Similar** scrolls the list to those cards.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.12
 
 - **Monra UI: Bags is known by its new name.** Monra - EasyBags (MonraBagSystem) is now Monra UI: Bags (MonraUIBags). Quest Tracker Pro again leaves selling junk and repairing to it while its own auto-sell and auto-repair are on, so the two don't count twice. Its row says "leaves it to MonraUIBags". The old name still works.

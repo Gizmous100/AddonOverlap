@@ -490,6 +490,16 @@ ns.CATEGORIES = {
              { p = "^mapfishing$", ctx = { "naowhforever" } } },
       kw = { "zone levels?", "zone level ranges?", "level ranges? %a* ?%a* ?map", "fishing levels?",
              "fishing skill on %a* ?%a* ?map" } },
+    -- the game's windows dressed by two addons: EllesmereUI Blizzard Skins+, Monra UI's "New look" modules, Controller
+    -- Forever: Window Skins. watch = "screen": the same text drawn twice in one place on a game window (Skins.lua). A
+    -- skin hides the game's text and draws its own; another skin that shows the game's text again leaves two (the
+    -- mailbox's "Inbox" tab with EllesmereUI and Monra UI). (EllesmereUI's switches are per window, "reskinMail": no
+    -- Turn off for all of them at once.)
+    { key = "skins", kind = "feature", name = "Game windows restyled twice (skins)", watch = "screen",
+      seenOn = "on game windows", clashText = "Text drawn twice %d×: %s",
+      kw = { "blizzard skins?", "window skins?", "skins? %a* ?blizzard", "new look: ", "skins? for the game",
+             "game's own windows", "windows? in [%w ]*'s look" },
+      nkw = { "skinning" } },
     { key = "minimap", kind = "feature", name = "Minimap (look / replacement)",
       kw = { "new age minimap", "square minimap", "minimap replacement", "minimap skin", "minimap styling",
              "styled minimap", "sexymap" },
