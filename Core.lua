@@ -1600,6 +1600,13 @@ function ns.RecheckSeen()
         if s and s.clashWith and (" + " .. s.clashWith .. " + "):find(" + " .. name .. " + ", 1, true) then
             s.clash, s.clashWith, s.clashAt, s.clashSample = nil, nil, nil, nil
         end
+        -- and so does it in the others' "with" (Plates.lua, Record)
+        for _, rec in pairs(s and s.addons or {}) do
+            if type(rec.with) == "table" then
+                rec.with[name] = nil
+                if next(rec.with) == nil then rec.with = nil end
+            end
+        end
     end
     if #gone > 0 and ns.db.opts.notify ~= false then
         ns.Print(("%d old %s no longer %s today's rules, dropped: %s."):format(#gone, ns.Plural(#gone, "record",
@@ -1682,6 +1689,12 @@ local function Group(list)
     return groups
 end
 
+-- the addons one leaves a job to (Categories.lua, leaves): one name or a list of them
+local function LeavesTo(to)
+    if type(to) == "table" then return to end
+    return to and { to } or {}
+end
+
 function ns.Analyze()
     local inv = ns.inventory or ns.BuildInventory()
     local db = ns.db
@@ -1738,11 +1751,16 @@ function ns.Analyze()
             end
         end
         -- An addon that leaves the job to another while that one's own switch is on (cat.leaves): its own switch on
-        -- doesn't count then. QuestTrackerPro skips its sale and repair while Monra - EasyBags' own are on.
+        -- doesn't count then. QuestTrackerPro skips its sale and repair while Monra UI: Bags' own are on (a list:
+        -- that addon by its names, old and new).
         for name, to in pairs(cat.leaves or {}) do
-            local e, t = entries[name], entries[to]
-            if e and e.setOn and t and t.setOn and t.a.enabled and not t.a.pendingOff then
-                e.setOn, e.leftTo = nil, to
+            local e = entries[name]
+            for _, other in ipairs(e and e.setOn and LeavesTo(to) or {}) do
+                local t = entries[other]
+                if t and t.setOn and t.a.enabled and not t.a.pendingOff then
+                    e.setOn, e.leftTo = nil, other
+                    break
+                end
             end
         end
 
@@ -1752,15 +1770,17 @@ function ns.Analyze()
             -- the scan first found it off no longer counts either (AddonOverlapDB.offSeen, dropped when the switch
             -- is found on again)
             local offKey = e.a.name .. "|" .. cat.key
-            -- leaving it to another has a date of its own ("QuestTrackerPro|sell>MonraBagSystem"): what it did
-            -- before that no longer counts either
-            local leftKey = cat.leaves and cat.leaves[e.a.name] and (offKey .. ">" .. cat.leaves[e.a.name])
+            -- leaving it to another has a date of its own ("QuestTrackerPro|sell>MonraUIBags"): what it did
+            -- before that no longer counts either. The date of leaving it to another of its list goes (after a scan).
+            for _, other in ipairs(cat.leaves and LeavesTo(cat.leaves[e.a.name]) or {}) do
+                if other ~= e.leftTo and ns.settings then db.offSeen[offKey .. ">" .. other] = nil end
+            end
             if e.leftTo then
+                local leftKey = offKey .. ">" .. e.leftTo
                 db.offSeen[leftKey] = db.offSeen[leftKey] or time()
                 e.offSince = db.offSeen[leftKey]
                 db.offSeen[offKey] = nil -- its switch is on
             else
-                if leftKey and ns.settings then db.offSeen[leftKey] = nil end
                 if e.setOff and not e.setOn then
                     db.offSeen[offKey] = db.offSeen[offKey] or time()
                     e.offSince = db.offSeen[offKey]

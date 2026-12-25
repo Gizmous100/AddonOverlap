@@ -15,6 +15,15 @@ local _, ns = ...
 local EUI_GATHER = { path = { "/eui", "Forever Essentials", "General", "Gathering Skill in Tooltips" } }
 local EUI_QUICKLOOT = { path = { "/eui", "Quality of Life", "QoL", "General", "Quick Loot" } }
 local LTP_QUESTS = { path = { "/ltp", "Automation", "Automate quests" } }
+-- Monra UI: Bags, MonraBagSystem until 0.2.1.75 (the same code and saved settings)
+local MONRA_BAGS = {
+    -- (its Equipped / In Mail / In Guild lines have been hard-wired since 0.2.1.10; its In Bank line can be left to
+    -- EllesmereUI Bags, Syndicator, BagSync or Altoholic in its "Who does what")
+    ownedTips = { none = "its Equipped, In Mail and In Guild lines are always on; only In Bank can be left to another "
+        .. "addon, in /eb conflicts" },
+    -- (hard-wired since its rev 9: its saved choice is dropped)
+    bagSort = { none = "it sorts your bags the first time they open after each login" },
+}
 
 ns.HINTS = {
     OneForAll = {
@@ -99,11 +108,8 @@ ns.HINTS = {
         -- (off, the list is kept but nothing reads it: what you protected there can be sold)
         protect = { path = { "/eui", "Bags", "Bag Top Bar Icons", "Protect Icon" } },
     },
-    MonraBagSystem = {
-        ownedTips = { path = { "/mbs", "Settings", "Bank & Snapshot", "Show equipped, mail & guild counts" } },
-        -- (hard-wired since its rev 9: its saved choice is dropped)
-        bagSort = { none = "it sorts your bags the first time they open after each login" },
-    },
+    MonraUIBags = MONRA_BAGS,
+    MonraBagSystem = MONRA_BAGS,
     Altoholic = {
         ownedTips = { path = { "Settings", "AddOns", "Altoholic", "Tooltip", "Show item count per character" } },
     },

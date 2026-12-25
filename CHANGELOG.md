@@ -1,5 +1,12 @@
 # Addon Overlap
 
+## 1.5.12
+
+- **Monra UI: Bags is known by its new name.** Monra - EasyBags (MonraBagSystem) is now Monra UI: Bags (MonraUIBags). Quest Tracker Pro again leaves selling junk and repairing to it while its own auto-sell and auto-repair are on, so the two don't count twice. Its row says "leaves it to MonraUIBags". The old name still works.
+- **Monra UI: Bags' rows say what it has no switch for.** Its Equipped, In Mail and In Guild lines on item tooltips are always on, and only the In Bank line can be left to another addon in `/eb conflicts`. The old "Show equipped, mail & guild counts" option is gone from it.
+- **Who was seen with whom.** On nameplates, tooltips, the map and the screen, each addon's row now says which addons it was seen with, and how often ("with RareScanner 3×"). A card with many addons, such as "Same spot marked twice on the map", shows which of them were caught together. **Copy report** lists them all.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.11
 
 - **Quest Tracker Pro: two more switches are known.** Its own auction house scan (when it is the one picked to scan) and its "QB Upgrades" tab in the auction house. Their rows now show the setting and a **Turn off**.

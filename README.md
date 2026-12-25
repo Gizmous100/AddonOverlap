@@ -69,6 +69,8 @@ Each hit carries its evidence, strongest first:
 
 **Windows, tabs and buttons.** It reads the headings of addon windows when they open, and the titles of addon buttons' tooltips, including tooltips an addon draws itself. A page that an addon lays over a game window, such as the spellbook, counts as being in that window. A heading that names a known feature ("Dungeon Journal", "Class trainer - Hunter", "Library Books") counts as that addon showing it. Two addons seen with the same kind of window, or two tabs for the same thing on the spellbook or in the auction house, are flagged.
 
+On nameplates, tooltips, the map and the screen, each addon's row also says which addons it was seen with, and how often ("with RareScanner 3×"). A card can list many addons; this line shows which of them were caught together.
+
 ## Fixing it
 
 Each addon row has buttons:
@@ -76,7 +78,7 @@ Each addon row has buttons:
 - **Turn off** switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. When the setting is this character's alone, your other characters keep theirs, and their rows show it as it is there. Some addons go by it only after a `/reload`, so what the addon does before then doesn't count. **Undo** turns it back on. The card stays in the list so Undo stays at hand: marked **OK** when one addon still does it, **TURNED OFF** when none does.
 - When there is no Turn off (the setting is still at its default, so it isn't saved, or the addon has no switch for it), the row names the other addon's own option, for example `/ofa > Tooltips > Items > "Skill needed on herbs and ore"`, and an **Options** button opens that addon's options. A row says so when an addon has no switch at all and only Disable stops it.
 - A feature you turn off in the addon's own options counts as off at the next scan (opening the window, or **Scan again**), when Addon Overlap knows that switch. What the addon showed before no longer counts, as after **Turn off**. If the addon shows it again, it counts again.
-- Some addons leave a job to another addon. For example, Quest Tracker Pro doesn't sell junk or repair while Monra - EasyBags has its own auto-sell and auto-repair on. Then its switch doesn't count, and its row says "leaves it to MonraBagSystem". If it still does the job, that counts.
+- Some addons leave a job to another addon. For example, Quest Tracker Pro doesn't sell junk or repair while Monra UI: Bags has its own auto-sell and auto-repair on. Then its switch doesn't count, and its row says "leaves it to MonraUIBags". If it still does the job, that counts.
 - **Options** / **Choose…** appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.
 - **Disable** turns the whole addon off, for this character or for all of them, and lists the addons that need it. **Enable again** undoes it.
 

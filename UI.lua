@@ -96,6 +96,7 @@ local LEGEND = table.concat({
     "|cffffffffThe lines under an addon|r",
     "    |cff5ad75adid it on its own|r — the addon acted without your click (recorded while you play).",
     "    |cff5ad75aseen on nameplates / node or item tooltips / the map / on screen|r — what the addon was seen drawing or writing there, or a window, tab or button of it whose heading names the feature.",
+    "    |cff8c8c8cwith …|r — the addons it was seen with there, and how often: the pairs of a card that lists many.",
     "    |cffffd200setting|r — an option turned on in the addon's saved settings.",
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
@@ -455,6 +456,32 @@ local function ClashNames(s)
     return table.concat(out, " + ")
 end
 
+-- Who one addon was seen with, most often first ("RareScanner 3×, PetSkillScout 1×"), from its record's `with`
+-- (Plates.lua, Record). At most `max` names, then "+2 more". nil when it was seen alone.
+local function WithText(with, max)
+    if type(with) ~= "table" then return nil end
+    local names = {}
+    for n, c in pairs(with) do
+        if type(c) == "number" then names[#names + 1] = n end
+    end
+    if #names == 0 then return nil end
+    table.sort(names, function(x, y)
+        if with[x] ~= with[y] then return with[x] > with[y] end
+        return x < y
+    end)
+    local inv, out = ns.inventory, {}
+    for i, n in ipairs(names) do
+        if max and i > max then
+            out[#out + 1] = ("+%d more"):format(#names - max)
+            break
+        end
+        local a = inv and inv.byName[n]
+        local note = a and not a.enabled and " (disabled)" or (inv and not a) and " (not installed)" or ""
+        out[#out + 1] = ("%s%s %d×"):format(n, note, with[n])
+    end
+    return table.concat(out, ", ")
+end
+
 -- One evidence line: { text = "..." }, or words around a piece of code: { label, code, tail, dim }.
 -- As plain text (Copy as text) the code goes between backticks, so it stays code when pasted to a chat.
 local function PartText(p)
@@ -512,6 +539,9 @@ local function EntryParts(e, opts, cat)
     elseif act and (act.manual or 0) > 0 and opts.weak then
         parts[#parts + 1] = { text = ("|cffa0a0a0only on your click / key: %d×|r"):format(act.manual) }
     end
+    -- who it was seen with: a card can list many addons, and these are its pairs
+    local with = plates and act and (act.auto or 0) > 0 and WithText(act.with, 3)
+    if with then parts[#parts + 1] = { text = "|cff8c8c8cwith " .. with .. "|r" } end
     if e.settings then
         for i, s in ipairs(e.settings) do
             if i > 3 then break end
@@ -872,6 +902,8 @@ function UI.ReportText()
                     add(("    %s %s · on its own %d× (last %s) · on your click %d× · last of all %s"):format(
                         act.kind == "window" and "seen:" or "action:", tostring(act.api or "?"), act.auto or 0,
                         Stamp(ns.LastAuto(act)), act.manual or 0, Stamp(act.last)))
+                    local with = WithText(act.with)
+                    if with then add("    with: " .. with) end
                 end
                 for _, st in ipairs(e.settings or {}) do
                     -- a choice or a number ("none", "full", 15): how it counts

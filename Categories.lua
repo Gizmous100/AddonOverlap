@@ -33,8 +33,9 @@
 --          text, at most 60 letters): seen on screen, it counts as the addon showing it (Windows.lua).
 --          { pattern, where = "the spellbook" }: only in (or hung over) that game window, for a heading that names
 --          the feature only there ("Class Spells"). There a text in small print counts too (a tab, a list's button).
--- leaves   { [addon] = other addon }: the addon leaves the job to the other while the other's own switch is on (it
---          asks the other first and skips its own). Its switch on doesn't count then.
+-- leaves   { [addon] = other addon, or a list of them }: the addon leaves the job to the other while the other's own
+--          switch is on (it asks the other first and skips its own). Its switch on doesn't count then. A list is for
+--          one addon under its names, old and new (the first one found with its switch on is taken).
 local _, ns = ...
 
 local NOT_QUEST = { "invit", "group", "party", "summon", "resurrect", "duel", "guild", "trade", "friend", "lfg", "queue" }
@@ -59,8 +60,9 @@ ns.CATEGORIES = {
                { p = "^sell$", ctx = { "scrap" } }, { p = "^autojunk$", ctx = { "mastercraft" } } },
         kw = { "auto[%s%-]?sell", "sells? %a* ?junk", "sells? all %a* ?junk", "sells? gr[ae]ys?", "vendors? %a* ?junk",
                "vendors? %a* ?gr[ae]y", "junk seller", "sells? trash" },
-        -- (QuestTrackerPro asks Monra - EasyBags first: MonraBagSystemAPI.SellsJunk)
-        leaves = { QuestTrackerPro = "MonraBagSystem" },
+        -- (QuestTrackerPro asks Monra UI: Bags first: MonraBagSystemAPI.SellsJunk. Its folder was MonraBagSystem
+        -- until 0.2.1.75, with the same API and saved settings.)
+        leaves = { QuestTrackerPro = { "MonraUIBags", "MonraBagSystem" } },
     },
     {
         key = "repair", kind = "auto", name = "Auto-repair gear",
@@ -70,8 +72,8 @@ ns.CATEGORIES = {
                { p = "^autorepair$", ctx = { "enhanceqoldb" }, master = true },
                "^autorepair", "^repairauto", { p = "^repair$", ctx = { "scrap" } } },
         kw = { "auto[%s%-]?repair", "repairs? %a* ?automatically", "automatic repairs?" },
-        -- (QuestTrackerPro asks Monra - EasyBags first: MonraBagSystemAPI.Repairs)
-        leaves = { QuestTrackerPro = "MonraBagSystem" },
+        -- (QuestTrackerPro asks Monra UI: Bags first: MonraBagSystemAPI.Repairs)
+        leaves = { QuestTrackerPro = { "MonraUIBags", "MonraBagSystem" } },
     },
     {
         key = "questAccept", kind = "auto", name = "Auto-accept quests",
@@ -272,7 +274,7 @@ ns.CATEGORIES = {
                "swaps? %a* ?trinkets?", "equipment manager", "gear switch" },
     },
     {
-        -- A sort by itself: Monra - EasyBags the first time the bags open after login (no switch), Baganator with
+        -- A sort by itself: Monra UI: Bags the first time the bags open after login (no switch), Baganator with
         -- "Sort on open", NaowhForever_Bags with "Sort on Close". A sort button or key is yours. Two addons that sort
         -- when the same bags open show as done at the same moment. The Forever client sorts the bank with
         -- C_Container.SortBank.
@@ -400,8 +402,8 @@ ns.CATEGORIES = {
       seenOn = "on item tooltips",
       sv = { { p = "^purchase$", ctx = { "moduletooltips" } }, { p = "^tipcost$", ctx = { "mastercraft" } } } },
     -- how many you have, on which character: Syndicator "Inventory  Total: 1", Altoholic "Total owned: 1" (its own
-    -- switch, ShowTotalItemCount, next to ShowItemCount for the lines per character), MonraBagSystem "Equipped: 1",
-    -- Mastercraft, TradeSkillMaster's inventory lines
+    -- switch, ShowTotalItemCount, next to ShowItemCount for the lines per character), MonraUIBags "Equipped: 1" (no
+    -- switch: its tooltipExtraCounts has been gone since 0.2.1.10), Mastercraft, TradeSkillMaster's inventory lines
     { key = "ownedTips", kind = "feature", name = "How many you have, on item tooltips (bags, alts)", watch = "tips",
       seenOn = "on item tooltips",
       sv = { { p = "^showinventorytooltips$", ctx = { "syndicator" }, loud = true },
@@ -409,7 +411,6 @@ ns.CATEGORIES = {
              { p = "^showtotalitemcount$", ctx = { "altoholic" }, loud = true },
              { p = "^ownedtooltip$", ctx = { "mastercraft" }, loud = true },
              { p = "inventorytooltipformat$", ctx = { "tradeskillmaster" }, loud = true, nonum = true },
-             { p = "^tooltipextracounts$", ctx = { "monrabagsystem" }, loud = true },
              { p = "^altcounts$", ctx = { "naowhforever" } } },
       kw = { "item counts? %a* ?tooltips?", "inventory tooltips?" } },
     -- who makes it: Mastercraft "Crafted  Leatherworking", ItemTree "Made by Leatherworking" (the game's own

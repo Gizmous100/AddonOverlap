@@ -377,6 +377,16 @@ local function Record(catKey, owners, samples, unitName, key, subject)
         e.auto = (e.auto or 0) + 1
         e.last, e.lastAuto = now, now
         e.api = unitName .. ": " .. (samples[o] or "?")
+        -- who it was seen with, and how often (e.with[addon] = times): s.clashWith keeps only the last pair, and a
+        -- card can list many addons (UI.lua)
+        local done = {}
+        for _, m in ipairs(owners) do
+            if m ~= o and not done[m] and not ns.Related(m, o) then
+                done[m] = true
+                e.with = e.with or {}
+                e.with[m] = (e.with[m] or 0) + 1
+            end
+        end
     end
     local distinct = Distinct(owners)
     if #distinct >= 2 then
