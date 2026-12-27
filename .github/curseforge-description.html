@@ -77,7 +77,7 @@
 <p><code>/overlap tips</code> shows which addon wrote each line of the last herb or ore tooltip, and the lines it compares on the last item tooltip.</p>
 
 <h2>Icons on the map</h2>
-<p>While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose.</p>
+<p>While the world map is open, and on the minimap out of combat, it notes which addon put each icon where. Two addons whose icons sit on the same spot, at two places or more, are flagged: quest marks, herbs and ore, guild members and friends, or other icons such as rares. A waypoint (TomTom, a path) on a quest giver doesn't count: it sits there on purpose. Neither does a quest mark on a dungeon's entrance, but one entrance marked by two addons does.</p>
 <p>It also reads the text addons put on the world map's frame: two addons showing coordinates there ("45.2, 33.8") are flagged.</p>
 <p><code>/overlap map</code> lists which addon puts which icons on the open map, the spots two of them share, and who shows coordinates.</p>
 
@@ -86,7 +86,7 @@
 <p><code>/overlap reminders</code> shows which addon shows which reminder on screen now.</p>
 
 <h2>Game windows restyled twice</h2>
-<p>While a game window is open, such as the mailbox, it compares the texts on it. The same words drawn twice at almost the same spot are flagged: a skin hides the window's own text and draws its own, and another skin shows the game's text again. The addon that drew a copy counts, and for the game's own copy, the addons that restyled that part of the window. One addon's own shadow or glow under its text doesn't count.</p>
+<p>While a game window is open, such as the mailbox, it compares the texts on it. The same words drawn twice at almost the same spot are flagged: a skin hides the window's own text and draws its own, and another skin shows the game's text again. The addon that drew a copy counts, and for the game's own copy, the addons that restyled that part of the window. One addon's own shadow or glow under its text doesn't count, and neither does one addon's text over the game's own that no other addon restyled.</p>
 <p><code>/overlap skins</code> lists the texts drawn twice on the open game windows, and whose each copy is.</p>
 
 <h2>Windows, tabs and buttons</h2>
@@ -99,7 +99,7 @@
 <li><strong>Turn off</strong> switches off only that feature, in that addon's own settings. It shows the exact setting and which characters it affects before it writes anything. Some addons go by it only after a <code>/reload</code>, so what the addon does before then doesn't count. <strong>Undo</strong> turns it back on. The card stays in the list so Undo stays at hand: marked <strong>OK</strong> when one addon still does it, <strong>TURNED OFF</strong> when none does.</li>
 <li><strong>Options / Choose…</strong> appear when one addon manages a feature for the others. They open that addon's options instead of changing its settings behind its back.</li>
 <li><strong>No Turn off?</strong> When the setting is still at its default (so it isn't saved), or the addon has no switch for it, the row names the addon's own option, for example <code>/ofa &gt; Tooltips &gt; Items &gt; "Skill needed on herbs and ore"</code>, and <strong>Options</strong> opens that addon's options. A row says so when only Disable stops an addon.</li>
-<li><strong>Switched off in the addon's own options?</strong> That counts too, at the next scan (opening the window, or <strong>Scan again</strong>), when Addon Overlap knows the switch. What the addon showed before no longer counts. If it shows the feature again, it counts again.</li>
+<li><strong>Switched off in the addon's own options?</strong> That counts too, at the next scan (opening the window, or <strong>Scan again</strong>), when Addon Overlap knows the switch. What the addon showed before no longer counts. If it shows the feature again, it counts again. An action you also start by hand in that addon, done once on its own after that, counts from the second time: the first can be a key it answered late.</li>
 <li><strong>Disable</strong> turns the whole addon off, for this character or for all of them, and lists the addons that need it. <strong>Enable again</strong> undoes it.</li>
 </ul>
 <p>Some changes need a reload. The <strong>Reload UI</strong> button at the top of the window turns green when one does.</p>
@@ -144,7 +144,7 @@
 </ul>
 
 <h2>Reporting a problem</h2>
-<p>In the addon window, click <strong>Copy report</strong> (or type <code>/overlap report</code>), press Ctrl+C and paste the text into a <a href="https://github.com/Gizmous100/AddonOverlap/issues">GitHub issue</a>, with a screenshot. The report lists every conflict with its evidence: the addons' versions, what each was seen doing and when, its settings, and what was turned off. Depending on the problem, also add:</p>
+<p>In the addon window, click <strong>Copy report</strong> (or type <code>/overlap report</code>), press Ctrl+C and paste the text into a <a href="https://github.com/Gizmous100/AddonOverlap/issues">GitHub issue</a>, with a screenshot. The report lists every conflict with its evidence: the addons' versions, what each was seen doing and when, its settings, and what was turned off. Your characters' names are left out of it. Depending on the problem, also add:</p>
 <ul>
 <li>nameplates: the output of <code>/overlap plates</code> over the mob;</li>
 <li>tooltips: <code>/overlap tips</code> after hovering the node or the item;</li>

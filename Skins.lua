@@ -5,7 +5,8 @@
 -- recorded in "Game windows restyled twice" (AddonOverlapDB.seen, like the nameplate marks).
 -- Whose: the addon that made each copy; for a copy that is the game's own, the addons that dressed the part it is on
 -- (made a texture, a text or a frame on it). One addon's own two copies (a shadow, a glow) don't count, nor a black
--- copy (a shadow), nor two of the game's own.
+-- copy (a shadow), nor two of the game's own, nor one addon's text over the game's own that no other addon dressed
+-- (LFG - How It Should Be's "Hyjal" in the group finder): two addons (not one package) or more.
 -- /overlap skins lists the texts drawn twice on the open windows now.
 local _, ns = ...
 
@@ -261,7 +262,8 @@ function S.Look(all)
             again[win], read[win] = nil, true
             local label = Label(win)
             for _, d in ipairs(Twice(win)) do
-                if #d.owners > 0 then
+                -- two addons at least: one addon's own text over the game's it didn't hide is no second skin
+                if #ns.DistinctAddons(d.owners) >= 2 then
                     local key = "skin:" .. label .. ":" .. d.text .. ":" .. table.concat(d.owners, "+")
                     seenNow[key], keyWin[key] = true, win
                     first[key] = first[key] or now
@@ -323,8 +325,9 @@ function S.Inspect()
             local dressed = {}
             for o in pairs(d.dressed) do dressed[#dressed + 1] = o end
             table.sort(dressed)
-            ns.Print(('  |cffffd200%s|r: "%s" from %s and %s%s'):format(Label(win), d.text, who(d.a), who(d.b),
-                #dressed > 0 and (" (the game's dressed by " .. table.concat(dressed, ", ") .. ")") or ""))
+            ns.Print(('  |cffffd200%s|r: "%s" from %s and %s%s%s'):format(Label(win), d.text, who(d.a), who(d.b),
+                #dressed > 0 and (" (the game's dressed by " .. table.concat(dressed, ", ") .. ")") or "",
+                #ns.DistinctAddons(d.owners) < 2 and " |cff8c8c8c- one addon only: not counted|r" or ""))
         end
     end
     if not any then

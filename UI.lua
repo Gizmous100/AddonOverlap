@@ -460,6 +460,32 @@ local function ClashNames(s)
     return table.concat(out, " + ")
 end
 
+-- Each pair caught at it together, most often first ("QuestTrackerPro + RareScanner 3×, QuestTrackerPro + Questie
+-- 2×"), from the records' `with` (Plates.lua, Record): the count on the card's head is for all of them. At most `max`
+-- pairs, then "+2 more". nil when there was only one pair (ClashNames says who) or nothing tells.
+local function ClashPairs(seen, max)
+    local count, list = {}, {}
+    for n, rec in pairs(type(seen) == "table" and type(seen.addons) == "table" and seen.addons or {}) do
+        for m, c in pairs(type(rec) == "table" and type(rec.with) == "table" and rec.with or {}) do
+            if type(m) == "string" and type(c) == "number" and c > 0 then
+                local k = n < m and (n .. " + " .. m) or (m .. " + " .. n)
+                if not count[k] then list[#list + 1] = k end
+                count[k] = math.max(count[k] or 0, c)
+            end
+        end
+    end
+    if #list < 2 then return nil end
+    table.sort(list, function(x, y)
+        if count[x] ~= count[y] then return count[x] > count[y] end
+        return x < y
+    end)
+    max = max or 3
+    local out = {}
+    for i = 1, math.min(#list, max) do out[i] = ("%s %d×"):format(ClashNames(list[i]), count[list[i]]) end
+    if #list > max then out[#out + 1] = ("+%d more"):format(#list - max) end
+    return table.concat(out, ", ")
+end
+
 -- Who one addon was seen with, most often first ("RareScanner 3×, PetSkillScout 1×"), from its record's `with`
 -- (Plates.lua, Record). At most `max` names, then "+2 more". nil when it was seen alone.
 local function WithText(with, max)
@@ -513,7 +539,7 @@ local function EntryParts(e, opts, cat)
         -- its switch is on, but it skips the job while the other's own is on (Categories.lua, leaves)
         parts[#parts + 1] = { text = ("|cff5ad75aleaves it to %s, whose own is on (found %s)|r"):format(
             e.leftTo, Date(e.offSince)) }
-    elseif e.offSince and e.stale then
+    elseif e.offSince and (e.stale or e.once) then
         -- offVia: the switch is in another module of its package (EllesmereUIQoL goes by EllesmereUI's)
         parts[#parts + 1] = { text = ("|cff5ad75aturned off in %s options (found off %s)|r"):format(
             e.offVia and (e.offVia .. "'s") or "its own", Date(e.offSince)) }
@@ -526,7 +552,11 @@ local function EntryParts(e, opts, cat)
     elseif act and (act.auto or 0) > 0 then
         local s = plates and ("|cff5ad75aseen " .. where .. " %d×|r"):format(act.auto)
             or ("|cff5ad75adid it on its own %d×|r"):format(act.auto)
-        if e.change or e.offSince then
+        if e.once then
+            -- (Core.lua, Analyze: once since its switch was off, with clicks of yours too, doesn't count yet)
+            s = "|cffffa21fon its own once since then: maybe a key of yours it answered late. It counts the next "
+                .. "time|r"
+        elseif e.change or e.offSince then
             s = plates and "|cffff7070still shows it|r" or "|cffff7070still does it on its own|r"
         end
         if (act.manual or 0) > 0 then
@@ -632,7 +662,7 @@ local function CatBlock(r, opts, full)
             or (cat.watch == "tips" and "On the same tooltip %d×: %s")
             or (cat.watch == "map" and "On the same spots %d×: %s")
             or (cat.watch == "screen" and "On screen at once %d×: %s") or "At the same moment %d×: %s")
-            :format(seen.clash, ClashNames(seen.clashWith))
+            :format(seen.clash, ClashPairs(seen) or ClashNames(seen.clashWith))
         clashWhen = seenOn and ("last: %s, %s"):format(seen.clashSample or "?", Date(seen.clashAt))
             or ("last: %s"):format(Date(seen.clashAt))
     end
@@ -817,10 +847,30 @@ end
 ------------------------------------------------------------------------------------------------ report
 -- Every conflict with all its evidence, as text for a bug report: the addons' versions, what each was seen doing (how
 -- often, on its own or on your click, when), its settings, what was turned off and since when. In a code block, so it
--- keeps its lines when pasted into a chat or an issue. No character or realm names but those in setting paths.
+-- keeps its lines when pasted into a chat or an issue. No one's names: the lines kept from tooltips and nameplates
+-- have none (Tooltips.lua, NoNames; Plates.lua, UnitLabel), and this character's name is taken out of the rest (a
+-- setting path of its own profile) too.
 local function Stamp(ts)
     return type(ts) == "number" and date("%Y-%m-%d %H:%M", ts) or "-"
 end
+
+-- `text` with this character's name, as the game gives it or with a space for its dash, put as "<you>"
+local function NoOwnName(text)
+    local ok, me = pcall(UnitName, "player")
+    if not ok or type(me) ~= "string" or (issecretvalue and issecretvalue(me)) or #me < 3 then return text end
+    local done = {}
+    for _, n in ipairs({ me, (me:gsub("%-", " ")), (me:gsub(" ", "-")) }) do
+        if not done[n] then
+            done[n] = true
+            local p = n:gsub("%p", "%%%0")
+            if n:find("^%w") then p = "%f[%w]" .. p end
+            if n:find("%w$") then p = p .. "%f[%W]" end
+            text = text:gsub(p, "<you>")
+        end
+    end
+    return text
+end
+UI.NoOwnName = NoOwnName -- (tests)
 
 function UI.ReportText()
     if ns.inventory then ns.Analyze() end
@@ -872,7 +922,8 @@ function UI.ReportText()
         if r.mute then add(("chat muted %s (%s)"):format(Stamp(ns.MutedSince(cat.key)), r.mute)) end
         local seen = r.seen
         if seen and (seen.clash or 0) > 0 then
-            add(("together %d×: %s · last %s%s"):format(seen.clash, ClashNames(seen.clashWith), Stamp(seen.clashAt),
+            add(("together %d×: %s · last %s%s"):format(seen.clash, ClashPairs(seen, 8) or ClashNames(seen.clashWith),
+                Stamp(seen.clashAt),
                 seen.clashSample and (" · " .. seen.clashSample) or ""))
         end
         for _, g in ipairs(r.groups) do
@@ -888,6 +939,7 @@ function UI.ReportText()
                         or e.leftTo and ("what it did is from before it left it to " .. e.leftTo)
                         or "what it did is from before it was turned off"
                 end
+                if e.once then head[#head + 1] = "on its own only once since it was off: counts from the second time" end
                 if e.change then
                     head[#head + 1] = "turned off here " .. Stamp(e.change.when)
                         .. (e.changeStray and " (not its switch for this: Undo puts it back)" or "")
@@ -923,7 +975,7 @@ function UI.ReportText()
         end
     end
     add("```")
-    return table.concat(out, "\n")
+    return NoOwnName(table.concat(out, "\n"))
 end
 
 ------------------------------------------------------------------------------------------------ window

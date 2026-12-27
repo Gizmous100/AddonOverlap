@@ -184,7 +184,7 @@ local ITEM_LINES = {
     -- it (Mastercraft's "With what you paid  -1g 20s").
     { cat = "paidTips", digit = true, label = { "purchase", "%f[%a]paid%f[%A]", "%f[%a]bought%f[%A]", "avg buy" },
       nots = { "vendor", "with what" } },
-    -- "Inventory  Total: 1", "Gizmous  1 (Equipped: 1)", "Total owned: 1", "Equipped: 1", "Bags: 3"
+    -- "Inventory  Total: 1", "Alt  1 (Equipped: 1)", "Total owned: 1", "Equipped: 1", "Bags: 3"
     { cat = "ownedTips", digit = true,
       text = { "total owned", "^inventory", "total: ?%d", "equipped: ?%d", "%f[%a]bags?: ?%d", "%f[%a]bank: ?%d",
                "%f[%a]mail: ?%d", "warbank: ?%d", "%f[%a]owned: ?%d" } },
@@ -225,6 +225,39 @@ local function KindOf(label, text, right)
     end
 end
 T.KindOf = KindOf -- (tests)
+
+-- A line as it is kept and shown (`text`, "<label>  <right text>"), with no one's name in it: a report is pasted where
+-- all can read it. Who can craft it ("Crafted by  Main, Alt (Cooking)") keeps only the profession; a count for one
+-- character ("Alt  1 (Equipped: 1)", "Alt: 3 (Bags: 3)") keeps the count.
+local CRAFTERS_BY = { "crafted by", "can craft", "craftable by" }
+local COUNT_WORDS = { "total", "inventory", "owned", "equipped", "bag", "bank", "mail", "reagent", "guild",
+    "account", "count", "auction", "%f[%a]ah%f[%A]", "void", "have", "you" }
+local function NoNames(cat, l, r, text)
+    local right = r and r ~= "" and r or nil
+    if cat == "craftTips" then
+        local low = l:lower()
+        for _, w in ipairs(CRAFTERS_BY) do
+            local _, e = low:find(w, 1, true)
+            if e then
+                local rest = l:sub(e + 1) .. (right and (" " .. right) or "")
+                local profs = {}
+                for p in rest:gmatch("%b()") do profs[#profs + 1] = p end
+                local names = "<characters>" .. (#profs > 0 and (" " .. table.concat(profs, " ")) or "")
+                if right then return l .. "  " .. names end
+                return l:sub(1, e) .. " " .. names
+            end
+        end
+    elseif cat == "ownedTips" then
+        -- the label (or, all in one text, what comes before its first number) is a name when it has no word of a count
+        local lead = right and l or (l:match("^(.-)%d") or l)
+        local name = lead:match("^(.-)[%s:%-]*$") or lead
+        if name:find("%a") and not Has(name:lower(), COUNT_WORDS) then
+            return "<character>" .. (right and ("  " .. right) or l:sub(#name + 1))
+        end
+    end
+    return text
+end
+T.NoNames = NoNames -- (tests)
 
 -- What was recorded under older rules, checked under today's (once a session, after the first scan): an item line
 -- that is no longer of its kind (Mastercraft's "Pays 1 more than the auction house") goes. A record keeps
@@ -316,6 +349,7 @@ local function OnItemLine(s, left, right)
     if not cat or (s.spell and cat ~= "idTips") then return end
     local who = Writer()
     if not who then return end
+    text = NoNames(cat, l, r, text)
     if who == openedBy then
         if not (everywhere[cat] and everywhere[cat][who]) then return end
     else

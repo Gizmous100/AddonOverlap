@@ -368,7 +368,9 @@ ns.CATEGORIES = {
       sv = { { p = "^guildmap$", ctx = { "oneforall" } }, { p = "^guild$", ctx = { "openmap" } },
              { p = "^friends$", ctx = { "openmap" } } } },
     -- QuestTrackerPro's objective dots are its own files, so they can't be told for quest marks: they land here when
-    -- they sit on another addon's icon of its own (RareScanner's rare on a mob the quest needs)
+    -- they sit on another addon's icon of its own (RareScanner's rare on a mob the quest needs), unless that addon
+    -- is known for quest marks too (Questie): then both are quest marks (mapQuests). A dungeon's entrance marked by
+    -- two addons (DungeonNav, ForeverDungeonJournal, LegacyForever) lands here; a quest mark on one doesn't count.
     { key = "mapIcons", kind = "feature", name = "Same spot marked twice on the map (other icons)", watch = "map",
       weakSv = true, sv = { { p = "^objectivemap$", ctx = { "questtrackerpro" } } } },
     -- watch = "tips": Tooltips.lua reads the tooltips of herbs and ore and records the addons that write the same

@@ -327,7 +327,10 @@ local function QuestUnit(unit)
     return answer
 end
 
+-- A mob's name, kept with what was seen over it; a player's name stays out (a report is pasted where all can read it)
 local function UnitLabel(unit)
+    local okP, player = pcall(UnitIsPlayer, unit)
+    if okP and not issecret(player) and player then return "a player" end
     local ok, name = pcall(UnitName, unit)
     if ok and type(name) == "string" and not issecret(name) then return name end
     return "?"

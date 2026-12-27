@@ -4,6 +4,7 @@
 -- ns.HINTS[addon][category] =
 --   { path = { "/ofa", "Tooltips", "Items", "Skill needed on herbs and ore" } }
 --        how to get there: a command or window, its pages, and last the switch's own label
+--   also = "label"    a second switch on the same page: it takes both
 --   { none = "why" }  it has no switch for this: only Disable stops it
 --   { page = true }   a page of the addon's own window: it shows only when you open it
 --
@@ -83,8 +84,10 @@ ns.HINTS = {
         vendorTips = { path = { "/mc", "Settings", "Tooltip", "What a vendor pays for it: Off" } },
         paidTips = { path = { "/mc", "Settings", "Tooltip", "Your cost and break-even price: Off" } },
         ownedTips = { path = { "/mc", "Settings", "Tooltip", "How many you have on your account: Off" } },
-        -- ("Crafted" is a row of this part, with the vendors and drops)
-        craftTips = { path = { "/mc", "Settings", "Tooltip", "Where to get it: vendors, drops, gathering: Off" } },
+        -- ("Crafted by" and your characters is one part; "Crafted" and the profession a row of the other, with the
+        -- vendors and drops)
+        craftTips = { path = { "/mc", "Settings", "Tooltip", "Which of your characters can craft it: Off" },
+                      also = "Where to get it: vendors, drops, gathering: Off" },
     },
     GoldScout = {
         ahScan = { path = { "Settings", "AddOns", "GoldScout", "Auction house", "Scan automatically when the auction house opens" } },
@@ -110,6 +113,15 @@ ns.HINTS = {
     },
     MonraUIBags = MONRA_BAGS,
     MonraBagSystem = MONRA_BAGS,
+    MonraUITrade = {
+        -- (LootWindow.lua: on LOOT_READY with the game's auto loot, every slot in one go)
+        loot = { none = "it takes all the loot at once while the game's auto loot is on; it steps back only for "
+            .. "SpeedyAutoLoot" },
+    },
+    BISListTooltip = {
+        -- (one switch for each character: off, no list is shown on that one)
+        rankTips = { path = { "/blt options", "Enabled" } },
+    },
     Altoholic = {
         ownedTips = { path = { "Settings", "AddOns", "Altoholic", "Tooltip", "Show item count per character" } },
     },
@@ -152,11 +164,13 @@ ns.HINTS = {
     },
 }
 
--- 'a > b > "the switch"'
+-- 'a > b > "the switch"', and 'and "the other"' for a second switch on that page (`also`)
 function ns.HintPath(h)
     local p = h and h.path
     if type(p) ~= "table" or #p == 0 then return nil end
     local out = {}
     for i, s in ipairs(p) do out[i] = i == #p and ('"' .. s .. '"') or s end
-    return table.concat(out, " > ")
+    local text = table.concat(out, " > ")
+    if type(h.also) == "string" then text = text .. ' and "' .. h.also .. '"' end
+    return text
 end

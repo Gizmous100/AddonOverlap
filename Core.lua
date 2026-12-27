@@ -542,13 +542,20 @@ function ns.Record(c, manual)
     s.addons = s.addons or {}
     local e = s.addons[c.addon]
     local firstAuto = not manual and not (e and (e.auto or 0) > 0)
+    -- found off in its options, and you make it do this by hand: its first one on its own may be a key it answered
+    -- late (Analyze holds it back until the second), so no message for it
+    if firstAuto and cat and cat.kind == "auto" and e and (e.manual or 0) > 0 and db.offSeen
+        and db.offSeen[c.addon .. "|" .. c.cat] then
+        firstAuto = false
+    end
     if not e then
         e = { auto = 0, manual = 0 }
         s.addons[c.addon] = e
     end
     if manual then e.manual = (e.manual or 0) + 1 else e.auto = (e.auto or 0) + 1 end
     e.last = time() -- any call, also one on your click
-    if not manual then e.lastAuto = e.last end
+    -- (prevAuto: the one on its own before, so Analyze tells a single one since its switch was found off)
+    if not manual then e.prevAuto, e.lastAuto = e.lastAuto, e.last end
     e.api = c.api
     if manual then return end
 
@@ -1823,6 +1830,19 @@ function ns.Analyze()
             if acted and e.offSince and autoAt <= e.offSince then
                 acted = false
                 e.stale = true
+            end
+            -- its switch off (found off, or turned off here), then on its own just once, while you also make it do
+            -- this by hand: most likely a key of yours it answered late (DialogueUI's Complete, its own auto turn-in
+            -- off). It counts from the second time.
+            e.once = nil
+            if acted and cat.kind == "auto" and (e.action.manual or 0) > 0 then
+                local since = math.max(e.offSince or 0, (e.change and not e.changeStray and e.change.live) or 0)
+                local prev = e.action.prevAuto
+                if prev == nil and (e.action.auto or 0) >= 2 then prev = math.huge end -- (recorded before 1.5.14)
+                if since > 0 and (prev or 0) <= since then
+                    acted = false
+                    e.once = true
+                end
             end
             local lv = 0
             if acted then lv = 3

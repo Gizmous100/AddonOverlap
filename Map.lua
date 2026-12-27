@@ -2,7 +2,8 @@
 -- minimap (every 3 s out of combat) it notes each addon's icons and where they sit on screen. Two addons (not one
 -- package) whose icons sit on the same spot, at 2 or more places, are recorded like the nameplate marks
 -- (AddonOverlapDB.seen), by what the icons are: quest marks (mapQuests), herbs and ore (mapNodes), guild members and
--- friends (mapGuild), anything else (mapIcons). A pin made by a library (HereBeDragons) belongs to the addon whose icon is in it.
+-- friends (mapGuild), anything else (mapIcons: a dungeon's entrance twice, a rare). A pin made by a library
+-- (HereBeDragons) belongs to the addon whose icon is in it.
 -- /overlap map lists what each addon shows on the open map (or the minimap) and the spots they share.
 local _, ns = ...
 
@@ -30,6 +31,8 @@ local QUEST_WORDS = { "quest", "available", "complete", "turnin", "turn_in", "ob
 local NODE_WORDS = { "herb", "mining", "mineral", "inv_ore", "_ore_", "deposit", "vein", "gathermate", "gatherlite" }
 -- a player: a guild member or friend where they stand (OneForAll's guild dots use the game's PlayerPartyBlip)
 local PEOPLE_WORDS = { "partyblip", "raidblip", "playerparty", "playerraid" }
+-- a dungeon or raid entrance (the atlases Dungeon and Raid: DungeonNav, ForeverDungeonJournal, LegacyForever)
+local DUNGEON_WORDS = { "dungeon", "%f[%a]raid%f[%A]" }
 -- textures that are parts of a pin, not its icon
 local PART_WORDS = { "white8", "border", "glow", "shadow", "highlight", "mask", "backdrop", "background", "blank",
     "ring", "circle", "arrow", "spark" }
@@ -181,20 +184,26 @@ local function Collect(root, maxSize, keep, all)
 end
 
 ------------------------------------------------------------------------------------------------ the spots shared
--- what an icon looks like: "people", "quest", "node", "other" (a name without those words) or "?" (only a file number)
+-- what an icon looks like: "people", "quest", "dungeon", "node", "other" (a name without those words) or "?" (only
+-- a file number)
 local function LookOf(icon)
     local name = (icon.name or ""):lower()
     if HasWord(name, PEOPLE_WORDS) then return "people" end
     if HasWord(name, QUEST_WORDS) then return "quest" end
+    local base = name:match("([^/\\]+)$") or name -- (a file's own name: not "ForeverDungeonJournal" in its folder)
+    for _, p in ipairs(DUNGEON_WORDS) do
+        if base:find(p) then return "dungeon" end
+    end
     if HasWord(name, NODE_WORDS) then return "node" end
     if name == "" or name:find("^%-?%d+$") then return "?" end -- (an addon's own file: a negative number)
     return "other"
 end
 
 -- What an addon is known to put on a map, from its description or its settings: "quest" (quest marks), "node"
--- (herbs and ore), "rare" (rare mobs).
+-- (herbs and ore), "rare" (rare mobs), "dungeon" (dungeon and raid entrances: a journal or maps of dungeons).
 local KNOWN = { quest = { "mapQuests", "questPlates", "questTracker" },
-    node = { "mapNodes", "nodeTips", "gathering", "gatherTrack" }, rare = { "rares" } }
+    node = { "mapNodes", "nodeTips", "gathering", "gatherTrack" }, rare = { "rares" },
+    dungeon = { "dungeonJournal", "dungeonMaps" } }
 local function Known(a, kind)
     local set = ns.settings and ns.settings[a.name]
     for _, c in ipairs(KNOWN[kind]) do
@@ -215,7 +224,8 @@ end
 
 -- The category of two icons on one spot, nil when they aren't the same thing twice: a waypoint (TomTom, a path)
 -- sits on a quest giver or a herb on purpose; a quest mark next to a herb is two things in one place, and so is a
--- guild member standing on one.
+-- guild member standing on one, or a quest mark on a dungeon's entrance (Questie's for a quest inside on DungeonNav's
+-- entrance). Two entrances on one spot are the same thing twice (mapIcons).
 local function KindOf(a, b)
     local inv = ns.inventory
     local A, B = inv and inv.byName[a.owner], inv and inv.byName[b.owner]
@@ -231,6 +241,13 @@ local function KindOf(a, b)
         end
         return nil
     end
+    if la == "dungeon" or lb == "dungeon" then
+        if (la == "dungeon" or (la == "?" and MayBe(A, "dungeon")))
+            and (lb == "dungeon" or (lb == "?" and MayBe(B, "dungeon"))) then
+            return "mapIcons"
+        end
+        return nil
+    end
     local gatherers = A and B and A.meta and B.meta and A.meta.gathering and B.meta.gathering
     if la == "node" or lb == "node" or gatherers then
         if la == "other" or lb == "other" then
@@ -241,8 +258,12 @@ local function KindOf(a, b)
         end
         return "mapNodes"
     end
+    -- two icons known only by their files, of two addons known for quest marks (QuestTrackerPro's objective dots,
+    -- Questie's own icons): quest marks twice, not other icons
+    if la == "?" and lb == "?" and A and B and Known(A, "quest") and Known(B, "quest") then return "mapQuests" end
     return "mapIcons"
 end
+M.KindOf = KindOf -- (tests)
 
 -- What was recorded under older rules, checked under today's (once a session, after the first scan): a quest mark or
 -- herb recorded for an icon known only by its file, from an addon now known for something else, goes. Returns the

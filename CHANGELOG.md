@@ -1,5 +1,19 @@
 # Addon Overlap
 
+## 1.5.14
+
+- **Your characters' names are left out of Copy report.** Tooltip lines that list who can craft an item now read `Crafted by <characters> (Cooking)`. Lines that count an item on each character read `<character>  1 (Equipped: 1)`. A player's nameplate is "a player". Your character's name is `<you>` everywhere in the report, setting paths too.
+- **Dungeon entrances on the map.** A quest mark on a dungeon's or raid's entrance no longer counts as "Same spot marked twice on the map". One entrance marked by two addons still does.
+- **Quest Tracker Pro and Questie: quest marks.** When both icons come from these addons' own files, the pair now counts under "Quest marks on the map", not under "other icons".
+- **A card with many addons says how often each pair was caught.** For example "QuestTrackerPro + RareScanner 19×, QuestTrackerPro + Questie 14×". **Copy report** lists them too.
+- **A game window restyled twice needs two addons.** One addon's text over the game's own, where no other addon restyled that window, no longer counts. An example is LFG - How It Should Be's "Hyjal" in the group finder. `/overlap skins` marks it "one addon only: not counted".
+- **Once is not enough after a switch was found off.** Some actions you can also start by hand in that addon, such as DialogueUI's Complete in a quest window. If the addon then does that on its own only once, it no longer counts: it may have answered a key of yours late. It counts from the second time, and its row says so.
+- **More hints.**
+  - Mastercraft: the hint names both of its tooltip switches, "Which of your characters can craft it" and "Where to get it".
+  - Monra UI: Trade has no switch for fast loot. It takes all the loot at once while the game's auto loot is on, and steps back only for SpeedyAutoLoot.
+  - BISListTooltip: `/blt options` and "Enabled".
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.13
 
 - **New category: game windows restyled twice (98 categories now).** When a game window opens, such as the mailbox, Addon Overlap compares the texts on it. The same words drawn twice at almost the same spot are flagged: one skin hides the window's own text and draws its own, and another skin shows the game's text again. EllesmereUI Blizzard Skins+ and Monra UI do this to the mailbox's "Inbox" tab. The addon that drew a copy counts, and for the game's own copy, the addons that restyled that part of the window. Skin packages are also found by their descriptions (EllesmereUI Blizzard Skins+, Monra UI's windows, Controller Forever: Window Skins).
