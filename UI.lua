@@ -103,6 +103,7 @@ local LEGEND = table.concat({
     "    |cff7fb8ffdescription|r — what the addon says about itself.",
     "    |cffc0a0ffchosen in …|r — another addon decides whether this one does it.",
     "    |cff5ad75aleaves it to …|r — its switch is on, but it skips the job while that addon's own is on.",
+    "    |cff5ad75aneeds …, which isn't loaded|r — its switch is on, but what it shows comes from that addon alone.",
     "    |cff8c8c8clistens to|r — weak hint (only with \"Weak hints\").",
     "",
     "|cffffffffButtons|r",
@@ -539,6 +540,10 @@ local function EntryParts(e, opts, cat)
         -- its switch is on, but it skips the job while the other's own is on (Categories.lua, leaves)
         parts[#parts + 1] = { text = ("|cff5ad75aleaves it to %s, whose own is on (found %s)|r"):format(
             e.leftTo, Date(e.offSince)) }
+    elseif e.lacks then
+        -- its switch is on, but what it shows comes from an addon that isn't loaded (Categories.lua, needs)
+        parts[#parts + 1] = { text = ("|cff5ad75aneeds %s, which isn't loaded: its switch shows nothing|r"):format(
+            e.lacks) }
     elseif e.offSince and (e.stale or e.once) then
         -- offVia: the switch is in another module of its package (EllesmereUIQoL goes by EllesmereUI's)
         parts[#parts + 1] = { text = ("|cff5ad75aturned off in %s options (found off %s)|r"):format(
@@ -610,7 +615,7 @@ local function EntryParts(e, opts, cat)
     if opts.weak and e.events then
         parts[#parts + 1] = { label = "|cff8c8c8clistens to|r", code = table.concat(e.events, ", "), dim = true }
     end
-    local visible = e.level >= 1 or e.setOff or e.leftTo or e.change or e.a.pendingOff or opts.weak
+    local visible = e.level >= 1 or e.setOff or e.leftTo or e.lacks or e.change or e.a.pendingOff or opts.weak
     if not visible or #parts == 0 then return nil end
 
     local name = (e.a.enabled and not e.a.pendingOff and "|cffffffff" or "|cff8c8c8c") .. e.a.name .. "|r"
@@ -946,6 +951,8 @@ function UI.ReportText()
                 end
                 if e.leftTo then
                     head[#head + 1] = ("leaves it to %s, whose own is on, found %s"):format(e.leftTo, Stamp(e.offSince))
+                elseif e.lacks then
+                    head[#head + 1] = ("needs %s for it, which isn't loaded: its switch doesn't count"):format(e.lacks)
                 elseif e.offSince then
                     head[#head + 1] = ("found off in %s options %s"):format(e.offVia and (e.offVia .. "'s") or "its own",
                         Stamp(e.offSince))

@@ -1,5 +1,11 @@
 # Addon Overlap
 
+## 1.5.15
+
+- **TradeSkillMaster's auction prices count only with TradeSkillMaster_AppHelper.** TradeSkillMaster gets its auction prices only from that addon, the data of its desktop app. Without it, TradeSkillMaster writes no price on item tooltips, even with its "Min buyout" switch on. While TradeSkillMaster_AppHelper isn't loaded, that switch no longer counts under "Auction price on item tooltips", and the row says "needs TradeSkillMaster_AppHelper, which isn't loaded". If TradeSkillMaster still shows a price, that counts. Its other tooltip lines, such as "Purchased" and "Inventory", don't need it and count as before.
+- **Help** explains the new "needs …" line.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.14
 
 - **Your characters' names are left out of Copy report.** Tooltip lines that list who can craft an item now read `Crafted by <characters> (Cooking)`. Lines that count an item on each character read `<character>  1 (Equipped: 1)`. A player's nameplate is "a player". Your character's name is `<you>` everywhere in the report, setting paths too.

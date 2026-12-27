@@ -36,6 +36,9 @@
 -- leaves   { [addon] = other addon, or a list of them }: the addon leaves the job to the other while the other's own
 --          switch is on (it asks the other first and skips its own). Its switch on doesn't count then. A list is for
 --          one addon under its names, old and new (the first one found with its switch on is taken).
+-- needs    { [addon] = other addon }: the addon gets what it shows from the other alone. While the other isn't
+--          loaded, its switch on doesn't count (seen doing it, it still does): TradeSkillMaster's auction prices
+--          come only from TradeSkillMaster_AppHelper, the data of its desktop app.
 local _, ns = ...
 
 local NOT_QUEST = { "invit", "group", "party", "summon", "resurrect", "duel", "guild", "trade", "friend", "lfg", "queue" }
@@ -387,6 +390,9 @@ ns.CATEGORIES = {
     -- Auctionator "Auction", AuctionMaster "Market value", Cheap Upgrades "Lowest AH price"
     { key = "ahTips", kind = "feature", name = "Auction price on item tooltips", watch = "tips",
       seenOn = "on item tooltips",
+      -- (TradeSkillMaster's AuctionDB is filled at login from TradeSkillMaster_AppHelper alone: without it, no
+      -- price, and its tooltip writes nothing)
+      needs = { TradeSkillMaster = "TradeSkillMaster_AppHelper" },
       sv = { { p = "^tipprice$", ctx = { "mastercraft" } }, { p = "^tooltip$", ctx = { "goldscout" }, loud = true },
              { p = "^auctiontooltips?$", loud = true }, { p = "^markettooltip$", ctx = { "auctionmaster" }, loud = true },
              { p = "^minbuyout$", ctx = { "moduletooltips" } }, { p = "^marketvalue$", ctx = { "moduletooltips" } },

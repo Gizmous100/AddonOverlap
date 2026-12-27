@@ -1770,6 +1770,13 @@ function ns.Analyze()
                 end
             end
         end
+        -- An addon that gets what it shows from another alone (cat.needs): while that one isn't loaded, its switch
+        -- on doesn't count. TradeSkillMaster has no auction price without TradeSkillMaster_AppHelper.
+        for name, need in pairs(cat.needs or {}) do
+            local e = entries[name]
+            local n = inv.byName[need]
+            if e and e.setOn and not (n and n.loaded and not n.pendingOff) then e.setOn, e.lacks = nil, need end
+        end
 
         local list = {}
         for _, e in pairs(entries) do
@@ -1788,10 +1795,11 @@ function ns.Analyze()
                 e.offSince = db.offSeen[leftKey]
                 db.offSeen[offKey] = nil -- its switch is on
             else
-                if e.setOff and not e.setOn then
+                -- (lacking the addon it needs is no switch turned off: it gets no date)
+                if e.setOff and not e.setOn and not e.lacks then
                     db.offSeen[offKey] = db.offSeen[offKey] or time()
                     e.offSince = db.offSeen[offKey]
-                elseif e.setOn or ns.settings then
+                elseif e.setOn or e.lacks or ns.settings then
                     -- on again, or (after a scan) no switch found for it any more: a rule that took the wrong one
                     -- (EllesmereUINameplates' showQuestObjectiveTypeIcon) must not keep its date
                     db.offSeen[offKey] = nil
@@ -1802,7 +1810,7 @@ function ns.Analyze()
         -- EllesmereUIDB.autoSellJunk, which the scan finds under EllesmereUI. Off there, and on nowhere in the
         -- package, it is off for them too.
         for _, e in pairs(entries) do
-            if not (e.setOn or e.setOff or e.leftTo) then
+            if not (e.setOn or e.setOff or e.leftTo or e.lacks) then
                 local since, via, on
                 for _, o in pairs(entries) do
                     if o ~= e and ns.Related(o.a.name, e.a.name) then
@@ -1847,7 +1855,7 @@ function ns.Analyze()
             local lv = 0
             if acted then lv = 3
             elseif e.setOn then lv = cat.weakSv and 1 or 2
-            elseif e.setOff or e.offVia or e.leftTo then lv = 0
+            elseif e.setOff or e.offVia or e.leftTo or e.lacks then lv = 0
             elseif e.meta then lv = 1 end
             e.level = lv
             e.counts = e.a.enabled and not e.a.pendingOff and lv >= 1
