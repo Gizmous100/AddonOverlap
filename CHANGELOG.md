@@ -1,5 +1,15 @@
 # Addon Overlap
 
+## 1.5.16
+
+- **New category: a unit's name written twice over its nameplate (99 categories now).** Addon Overlap finds each copy of the unit's name on its nameplate, and which addon wrote it. It flags two cases:
+  - two addons each write the name;
+  - one addon writes the name over the game's own, which still shows, and another addon restyled that plate.
+
+  Examples are ControllerForever and Monra UI: Nameplates over friendly players' names-only plates. A copy you can't see doesn't count: a see-through one or a black shadow. Neither do an addon's own copies, a quest icon on the plate, or a quest line that names the unit ("Azak slain: 0/1").
+- **`/overlap plates` lists the copies of the target's name.** It says whose each copy is (an addon, the game's, or "?") and whether they count. A player's name is written as `<name>`. With one copy on the plate, it says that a second name you see is drawn by the game over the unit itself, where no addon can see it.
+- **The list starts again** after this update, as after every update.
+
 ## 1.5.15
 
 - **TradeSkillMaster's auction prices count only with TradeSkillMaster_AppHelper.** TradeSkillMaster gets its auction prices only from that addon, the data of its desktop app. Without it, TradeSkillMaster writes no price on item tooltips, even with its "Min buyout" switch on. While TradeSkillMaster_AppHelper isn't loaded, that switch no longer counts under "Auction price on item tooltips", and the row says "needs TradeSkillMaster_AppHelper, which isn't loaded". If TradeSkillMaster still shows a price, that counts. Its other tooltip lines, such as "Purchased" and "Inventory", don't need it and count as before.

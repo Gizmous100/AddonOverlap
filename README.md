@@ -27,7 +27,7 @@ More in [Screenshots](#screenshots).
 
 ## What it finds
 
-Addon Overlap checks 98 categories:
+Addon Overlap checks 99 categories:
 
 - **Automatic actions (28).** Things addons do on their own:
   - selling grey items, repairing gear;
@@ -38,7 +38,7 @@ Addon Overlap checks 98 categories:
   - scanning the auction house when it opens;
   - turning on Find Herbs or Find Minerals on the minimap;
   - mail, trainers, vendor restocking, flight masters, gear swaps, bag sorting and more.
-- **Similar modules and windows (70).** Bags, quest trackers, dungeon journals, dungeon maps, dungeon run trackers, trainer spell lists, talent planners, library books, leveling guides, quest marks on nameplates, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, glow or sparkles on herbs and ore, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling, spell and item IDs), buff reminders shown twice on screen, game windows restyled by two skins, coordinates, unexplored areas and zone levels on the world map, XP and reputation bars, low durability warnings, gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, loot councils, info bars, gathering, group finder, chat and more.
+- **Similar modules and windows (71).** Bags, quest trackers, dungeon journals, dungeon maps, dungeon run trackers, trainer spell lists, talent planners, library books, leveling guides, quest marks on nameplates, a unit's name written twice over it, quest marks, herbs and guild members marked twice on the map, the skill on herb and ore tooltips, glow or sparkles on herbs and ore, what item tooltips repeat (auction and vendor prices, what you paid, how many you have, who makes it, best in slot, items kept from selling, spell and item IDs), buff reminders shown twice on screen, game windows restyled by two skins, coordinates, unexplored areas and zone levels on the world map, XP and reputation bars, low durability warnings, gear upgrade tabs in the auction house, damage and threat meters, maps, minimap and minimap button collectors, frame movers, unit and raid frames, nameplates, action bars, boss mods, auction tools, loot councils, info bars, gathering, group finder, chat and more.
 
 Modules of one package (for example `SomeAddon` and `SomeAddon_Bags`) count as one addon.
 
@@ -55,9 +55,10 @@ Each hit carries its evidence, strongest first:
 
 **After an update** of Addon Overlap the list starts again: what the older version saw is cleared, because the new one may judge it differently. Conflicts from settings show at the first scan; the others come back when the addons do it again. Muted and dismissed cards, and the switches it turned off, stay.
 
-**Nameplates.** Out of combat, it checks the visible nameplates and finds which addon drew each quest icon or progress text such as "7/8". It flags:
+**Nameplates.** Out of combat, it checks the visible nameplates and finds which addon drew each quest icon, each progress text such as "7/8" and each copy of the unit's name. It flags:
 - quest marks drawn by two addons over one mob;
-- the very same icon drawn twice.
+- the very same icon drawn twice;
+- the unit's name written twice: by two addons, or by one addon over the game's own name that it left showing on a plate another addon restyled. The name the game draws over the unit itself, not on the plate, can't be seen by addons.
 
 **Herb and ore tooltips.** It notes which addon wrote each line of a gathering node's tooltip. When two addons write the same number there, such as the skill the node needs ("Requires 245", "Mining 245"), it flags them.
 
@@ -120,7 +121,7 @@ To take a conflict out of the list, click **Dismiss** on its card: for one you c
 |---|---|
 | `/overlap` or `/ovl` | open or close the window |
 | `/overlap scan` | scan the addons again |
-| `/overlap plates` | which addon draws what over your target |
+| `/overlap plates` | which addon draws what over your target, and whose each copy of its name is |
 | `/overlap tips` | which addon wrote each line of the last herb or ore tooltip, and the lines it compares on the last item tooltip |
 | `/overlap windows` | which open windows show a feature it knows by its heading |
 | `/overlap map` | which addon puts which icons on the open world map (or the minimap), the spots two of them share, and who shows coordinates |

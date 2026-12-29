@@ -348,6 +348,9 @@ ns.CATEGORIES = {
       kw = { "quest icons? on %a* ?nameplates", "quest marks? on", "nameplate quest", "quest progress on %a* ?nameplates",
              "quest objectives? on %a* ?nameplates", "on enemy nameplates" } },
     { key = "plateIcons", kind = "feature", name = "Same icon twice over one unit (nameplates)", watch = "plates" },
+    -- the unit's name written twice on its plate: two addons' copies, or one addon's over the game's own name still
+    -- showing on a plate another addon restyled (Plates.lua, NameClash). A setting proves nothing here: no sv.
+    { key = "plateNames", kind = "feature", name = "Name written twice over one unit (nameplates)", watch = "plates" },
     -- watch = "map": Map.lua looks at the open world map and the minimap and records two addons whose icons sit on the
     -- same spot at 2 or more places. A setting alone proves nothing here (weakSv): OneForAll's quest icons step back
     -- when Questie is loaded, and "icons on" says nothing about which ones.

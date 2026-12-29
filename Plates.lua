@@ -2,7 +2,10 @@
 -- addon made each frame, texture and text on them (the file it was created in) and which of them are quest marks:
 -- a progress text like "7/8" or a quest icon. Two addons showing a quest mark over the same unit, or the very same
 -- icon, are recorded like the automatic actions (AddonOverlapDB.seen) and listed in the window.
--- /overlap plates lists what each addon put over your target, to check it by eye.
+-- The unit's name written twice on its plate too: by two addons, or by one addon over the game's own name it left
+-- showing, on a plate another addon restyled (Monra UI: Nameplates writes its own name and hides the game's plate).
+-- The name the game draws over the unit itself is no frame: addons can't see it.
+-- /overlap plates lists what each addon put over your target, and the copies of its name, to check it by eye.
 local _, ns = ...
 
 local P = {}
@@ -232,10 +235,54 @@ local function Short(id)
     return id:match("([^/\\]+)$") or id
 end
 
+------------------------------------------------------------------------------------------------ the unit's name
+-- a letter, a digit, or a byte of a letter beyond plain English ("é")
+local function Wordy(b)
+    return b ~= nil and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122))
+end
+-- what may stand next to the name in a copy of it: a level with its kind ("60 R+  Azak", "?? Boss")
+local NAME_REST = { [""] = true, r = true, boss = true, elite = true }
+
+-- true when a text on the plate is the unit's name: alone, with a level before it, or with a realm after it
+-- ("Azak-Stormrage"). Not a quest objective that names it ("Azak slain: 0/1"), nor a longer name ("Azaka").
+local function NameIn(text, name)
+    local s, e = text:find(name, 1, true)
+    while s do
+        if not Wordy(text:byte(s - 1)) and not Wordy(text:byte(e + 1)) then
+            local after = text:sub(e + 1):gsub("^%-%S+", "")
+            local rest = (text:sub(1, s - 1) .. " " .. after):gsub("[%d%s%p]", ""):lower()
+            if NAME_REST[rest] then return true end
+        end
+        s, e = text:find(name, e + 1, true)
+    end
+    return false
+end
+P.NameIn = NameIn -- (tests)
+
+-- the unit's name as plain text, nil when the game hides it (a secret, in dungeons) or it is too short to tell
+local function NameOf(unit)
+    local ok, name = pcall(UnitName, unit)
+    if ok and type(name) == "string" and not issecret(name) and #name >= 2 then return name end
+end
+
+-- a text you can see: its colour not see-through (EllesmereUI hides the game's labels that way), not black (a shadow)
+local function Inked(r)
+    local t = List(r, "GetTextColor")
+    for i = 1, math.min(#t, 4) do
+        if type(t[i]) ~= "number" or issecret(t[i]) then return true end
+    end
+    if #t >= 4 and t[4] <= 0.05 then return false end
+    if #t >= 3 and math.max(t[1], t[2], t[3]) < 0.15 then return false end
+    return true
+end
+
 -- What each addon shows on this plate: found[addon] = { progress = "7/8", quest = icon, icons = { [icon] = name } }.
 -- With `all`, also found["?"] (no owner known) and found["(game)"], for /overlap plates.
-local function Collect(plate, all)
-    local found = {}
+-- With the unit's name: also the copies of it you can see, { { owner = addon, false (the game's) or nil, text } },
+-- and dress[addon] = true for the addons that restyled the plate: a bar, a backing or a glow (a texture wider or
+-- higher than an icon). Quest icons and progress texts are no restyling.
+local function Collect(plate, all, uname)
+    local found, names, dress = {}, {}, {}
     local stack = { { f = plate, owner = false, bar = false } }
     local n = 0
     while #stack > 0 and n < MAX_NODES do
@@ -253,17 +300,25 @@ local function Collect(plate, all)
                     local o = MadeBy(r)
                     if o == nil then o = owner end
                     local kind = Safe(r, "GetObjectType")
-                    if kind == "FontString" and not bar then
+                    if kind == "FontString" then
                         local text = Safe(r, "GetText")
                         if type(text) == "string" and #text <= 40 then
                             local plain = ns.strip(text)
                             if plain:find("%d+%s*/%s*%d+") then
-                                if type(o) == "string" then Add(found, o, "progress", plain)
+                                if bar then -- (a number in a bar is its health)
+                                elseif type(o) == "string" then Add(found, o, "progress", plain)
                                 elseif all then Add(found, o == false and "(game)" or "?", "progress", plain) end
+                            elseif uname and NameIn(plain, uname) and Inked(r) then
+                                -- (in a bar too: some addons write the name in the health bar)
+                                names[#names + 1] = { owner = o, text = plain }
                             end
                         end
                     elseif kind == "Texture" then
                         local w, h = Safe(r, "GetSize")
+                        if type(o) == "string" and type(w) == "number" and type(h) == "number"
+                            and (w > 64 or h > 64) then
+                            dress[o] = true
+                        end
                         if type(w) == "number" and type(h) == "number" and w >= 8 and h >= 8 and w <= 64 and h <= 64
                             and math.max(w, h) <= 1.5 * math.min(w, h) then
                             local name, id = IconOf(r)
@@ -292,8 +347,9 @@ local function Collect(plate, all)
             end
         end
     end
-    return found
+    return found, names, dress
 end
+P.Collect = Collect -- (tests)
 
 local function UnitOf(plate)
     local u = plate.namePlateUnitToken
@@ -408,13 +464,54 @@ end
 ns.RecordSighting = Record -- (Tooltips.lua)
 ns.DistinctAddons = Distinct
 
+-- The unit's name written twice on its plate: who counts for it, and what each did. nil when it isn't.
+-- An addon's copy is its own. The game's copy, still showing next to an addon's, is put on the addons that restyled
+-- the plate (dress): one addon alone over the game's name that nobody else restyled doesn't count (as for skins).
+local function NameClash(names, dress)
+    local makers, game = {}, false
+    for _, c in ipairs(names) do
+        if type(c.owner) == "string" then makers[c.owner] = true
+        elseif c.owner == false then game = true end
+    end
+    if not next(makers) then return nil end
+    local owners, samples = {}, {}
+    for o in pairs(makers) do
+        owners[#owners + 1] = o
+        samples[o] = game and "its own copy of the name, over the game's" or "its own copy of the name"
+    end
+    if game then
+        for o in pairs(dress) do
+            if not makers[o] then
+                owners[#owners + 1] = o
+                samples[o] = "the game's name still shows on the plate it restyled"
+            end
+        end
+    end
+    table.sort(owners)
+    return owners, samples, game
+end
+P.NameClash = NameClash -- (tests)
+
+local STEADY = 1      -- s: seen at two looks at least this far apart (a plate being made shows the game's for a moment)
+local nameFirst = {}  -- unit key -> when its name was first seen twice
+local nameNow = {}    -- the keys seen at this look
+
 local function CheckPlate(plate)
     if Safe(plate, "IsForbidden") then return end
     local unit = UnitOf(plate)
     if not unit then return end
-    local found = Collect(plate)
-    if not next(found) then return end
+    local found, names, dress = Collect(plate, false, NameOf(unit))
     local label, key = UnitLabel(unit), UnitKey(unit, plate)
+
+    -- the name twice: two addons, or an addon over the game's own on a plate another addon restyled
+    local nOwners, nSamples = NameClash(names, dress)
+    if nOwners and #Distinct(nOwners) >= 2 then
+        local nk = key .. "|name"
+        nameNow[nk] = true
+        nameFirst[nk] = nameFirst[nk] or GetTime()
+        if GetTime() - nameFirst[nk] >= STEADY then Record("plateNames", nOwners, nSamples, label, nk) end
+    end
+    if not next(found) then return end
 
     -- quest marks: a progress text or a quest icon. When the game says the unit is no quest's, a progress text
     -- counts only next to a quest icon of the same addon ("540/1000" alone can be health); a quest icon always counts
@@ -455,8 +552,13 @@ function P.Scan()
     if not (C_NamePlate and C_NamePlate.GetNamePlates) or not ns.inventory then return end
     local ok, plates = pcall(C_NamePlate.GetNamePlates)
     if not ok or type(plates) ~= "table" then return end
+    wipe(nameNow)
     for _, plate in ipairs(plates) do
         pcall(CheckPlate, plate)
+    end
+    -- a name no longer twice (or its plate gone) starts over
+    for nk in pairs(nameFirst) do
+        if not nameNow[nk] then nameFirst[nk] = nil end
     end
 end
 
@@ -471,6 +573,46 @@ ticker:SetScript("OnUpdate", function(_, dt)
 end)
 
 ------------------------------------------------------------------------------------------------ /overlap plates
+-- The copies of the unit's name on its plate, whose each is, and whether they count. A player's name is written
+-- "<name>" (what is printed here goes into reports).
+function P.InspectNames(unit, uname, copies, dress)
+    if not uname then
+        ns.Print("  its name: the game hides it from addons here.")
+        return
+    end
+    local okP, player = pcall(UnitIsPlayer, unit)
+    local mask = okP and not issecret(player) and player
+    local parts = {}
+    for _, c in ipairs(copies) do
+        local text = c.text
+        if mask then
+            local s, e = text:find(uname, 1, true)
+            if s then text = text:sub(1, s - 1) .. "<name>" .. text:sub(e + 1) end
+        end
+        local who = type(c.owner) == "string" and c.owner or c.owner == false and "the game's" or "?"
+        parts[#parts + 1] = ('%s "|cffffffff%s|r"'):format(who, text)
+    end
+    if #copies == 0 then
+        ns.Print("  its name: not on the plate (a name you see is the game's, drawn over the unit itself).")
+        return
+    end
+    ns.Print(("  its name, %d× on the plate: %s"):format(#copies, table.concat(parts, ", ")))
+    if #copies == 1 then
+        -- (the game writes names over units by its own name settings: no frame, addons can't see it)
+        ns.Print("  |cff8c8c8c- once only. A second name you see is the game's, drawn over the unit itself, not on "
+            .. "the plate: no addon draws it, the game's name settings do.|r")
+        return
+    end
+    local owners = NameClash(copies, dress)
+    local distinct = owners and Distinct(owners) or {}
+    if #distinct >= 2 then
+        ns.Print(("  |cffff5555- counted: %s|r"):format(table.concat(distinct, " + ")))
+    else
+        local why = not owners and "only the game's own" or "one addon only, and no other addon restyled the plate"
+        ns.Print(("  |cff8c8c8c- not counted: %s.|r"):format(why))
+    end
+end
+
 -- What each addon put over your target (or the unit under the mouse): to check by eye what is counted.
 function P.Inspect()
     local plate, unit
@@ -492,7 +634,8 @@ function P.Inspect()
     ns.Print(("over |cffffffff%s|r (quest unit: %s; the game tells who made frames: %s; seen being made: %d):")
         :format(UnitLabel(unit), q == nil and "unknown" or (q and "yes" or "no"),
             Safe(plate, "GetSourceLocation") and "yes" or "no", made))
-    local found = Collect(plate, true)
+    local uname = NameOf(unit)
+    local found, copies, dress = Collect(plate, true, uname)
     local names = {}
     for o in pairs(found) do names[#names + 1] = o end
     table.sort(names)
@@ -514,4 +657,5 @@ function P.Inspect()
         end
         ns.Print(("  |cffffd200%s|r: %s"):format(o, table.concat(parts, ", ")))
     end
+    P.InspectNames(unit, uname, copies, dress)
 end
